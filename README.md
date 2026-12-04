@@ -1,81 +1,159 @@
-# 孩子成长记录应用
+# 孩子成长记录
 
-Docker 化的家庭成长记录应用：成长曲线、大事记时间线、照片管理、食谱管理，以及离线育儿百科。SQLite 单文件 + 文件系统存储，拷一个数据目录即可完成备份与迁移。
+一个可自托管的孩子成长记录应用：把体重、身长、头围变成看得懂的生长曲线，把里程碑和照片留成时间线，顺手管理辅食食谱，并内置一份可离线检索的育儿百科。
 
-## ⚠️ 启动前必读
+数据库使用 SQLite 单文件，全部状态集中在一个数据目录里——备份就是打包这个目录，迁移就是把它拷走。
 
-**数据目录必须放在任何双向同步区之外**（Syncthing、网盘、iCloud 等）。
+## 功能
 
-SQLite 的 `*.db / -wal / -shm` 绝不能参与双向同步，否则数据库必坏。本项目把全部状态集中在一个数据目录，因此只要盯住这个目录即可完成备份与迁移。
+- **成长曲线**：记录体重 / 身长 / 头围，按 WHO 标准绘制 P3 / P50 / P97 百分位参考带；早产儿按矫正月龄对照到 2 岁。
+- **大事记时间线**：按时间倒序记录里程碑，可关联照片并设置封面。
+- **照片管理**：上传自动去重（sha256）、生成 WebP 缩略图、剥离 EXIF 中的 GPS 定位信息；删除进回收站，不直接销毁原图。
+- **食谱管理**：按适用月龄筛选，食材标注过敏原，详情页固定提示辅食添加原则。
+- **育儿百科**：内嵌单文件 HTML，支持全文搜索与章节锚点跳转，完全离线可用。
+- **多孩支持**：所有数据按 `child_id` 隔离，一个实例可记录多个孩子。
+- **一致性备份**：使用 SQLite 在线备份 API 生成快照，附带 `integrity_check` 与校验清单，避免热拷贝损坏数据库。
 
-> 如果你用 Syncthing 之类做多设备同步，请把数据目录排除在同步范围外，备份改走单向推送（见「备份与恢复」）。
+## 技术栈
 
-## 快速启动（Docker）
+| 层 | 选型 |
+|---|---|
+| 后端 | Python 3.11 + FastAPI，单进程同时托管 API 与静态前端 |
+| 数据库 | SQLite（WAL 模式）+ FTS5 全文检索 |
+| 前端 | React + Vite + TypeScript，ECharts 绘图 |
+| 图片处理 | Pillow（缩略图、EXIF 解析、GPS 剥离） |
+| 部署 | Docker + docker compose（应用容器 + 备份容器） |
 
-1. 准备一个宿主机数据目录，例如：
-   - Windows：`D:/baby-growth/data`
-   - Linux/macOS：`/srv/baby-growth/data`
-2. 复制 `.env.example` 为 `.env`，把 `DATA_HOST_DIR` 指向上面的目录，按需设置 `APP_PASSWORD`（留空 = 关闭鉴权，仅内网绑定）。
-3. 在项目根目录执行：
-   ```bash
-   docker compose up -d --build
-   ```
-4. 浏览器打开 `http://127.0.0.1:8080/`；健康检查 `http://127.0.0.1:8080/healthz`。
+## 快速开始
 
-> 本项目尚未在 CI 中执行过 Docker 镜像构建，compose 与 Dockerfile 仅做过静态核对。首次启动请留意构建日志。
+前置：Docker 与 Docker Compose v2。
 
-## 首次使用
+```bash
+git clone https://github.com/utopia123/baby-growth.git
+cd baby-growth
 
-1. 在「儿童档案」录入孩子信息（姓名、出生日期、性别、是否早产、出生孕周/预产期）。早产信息决定后续生长曲线是否按矫正月龄绘制。
-2. 录入体重/身长/头围，进入「成长曲线」查看 WHO P3/P50/P97 参考带。
-3. **育儿百科正文不随镜像分发**：需自行准备一份自包含的育儿百科 HTML（本项目不含任何第三方版权内容），在「设置 → 百科 → 导入新版本 HTML」导入；导入后可离线全文搜索与章节跳转。首次启动百科为空属正常。
+cp .env.example .env
+# 编辑 .env，把 DATA_HOST_DIR 指向一个持久化目录
+
+docker compose up -d --build
+```
+
+启动后访问 <http://127.0.0.1:8080/>，健康检查 <http://127.0.0.1:8080/healthz>。
+
+首次进入请在「儿童档案」录入孩子信息，再录入第一条生长记录。
+
+## 配置
+
+配置全部通过 `.env` 提供（容器内数据根固定为 `/data`）：
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `DATA_HOST_DIR` | `./data` | 宿主机数据目录，建议使用绝对路径并放在持久化位置 |
+| `APP_PORT` | `8080` | 宿主机映射端口，仅绑定 `127.0.0.1` |
+| `APP_PASSWORD` | 空 | 单一口令。留空则关闭鉴权，仅适合内网自用 |
+| `TZ` | `Asia/Shanghai` | 时区 |
+| `RETENTION_DAILY` | `7` | 日快照保留份数（定时任务为后续版本） |
+| `RETENTION_WEEKLY` | `4` | 周快照保留份数 |
+| `RETENTION_MONTHLY` | `12` | 月快照保留份数 |
 
 ## 备份与恢复
 
-- 在「设置 → 备份」点「立即创建快照」，生成 `backups/db/daily/YYYYMMDD.db`、`integrity_check=ok` 状态与 `manifest.sha256` 三项产物。
-- 快照使用 SQLite 在线备份 API，自动合并 WAL；**不要直接 cp 活动库文件**。
-- 恢复：`docker compose down` → 取回快照并校验 → 覆盖 `data/db/growth.db`、删除残留 `-wal/-shm` → `docker compose up -d` → 核对记录数。
-- 迁移到新机：拷 `data/` + `docker-compose.yml` + `.env`，在新机 `up -d`，不依赖旧机任何状态。
+**备份**：进入「设置 → 备份」，点击「立即创建快照」。会生成三样东西：
 
-## 本地开发（无 Docker）
+- `backups/db/daily/YYYYMMDD.db` —— 一致性快照（单文件、自包含）
+- `integrity_check` 结果 —— 必须为 `ok` 才计入有效备份
+- `manifest.sha256` —— 校验清单
+
+不要直接 `cp` 正在使用的数据库文件：WAL 模式下未合并的事务会丢失，甚至拷到撕裂页。
+
+**恢复**：
+
+```bash
+docker compose down
+# 取回快照，校验后覆盖 data/db/growth.db，并删除残留的 -wal / -shm
+docker compose up -d
+```
+
+**迁移**：把 `data/` 目录 + `docker-compose.yml` + `.env` 拷到新机器，`docker compose up -d` 即可，不依赖旧环境。
+
+## 育儿百科
+
+仓库不包含任何第三方百科正文。请自行准备一份自包含的 HTML 文件，通过「设置 → 百科 → 导入新版本 HTML」导入，或用命令行：
+
+```bash
+python -m app.scripts.import_encyclopedia /path/to/encyclopedia.html
+```
+
+导入时会切分章节、重建全文索引，并做一次冒烟检查（搜索「辅食」应命中第 5 章）。重复导入同一文件是幂等的，新版可回滚。
+
+> 百科内容仅作家庭参考，不能替代医生面诊。请自行确认所导入内容的来源与使用许可。
+
+## 本地开发
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
 cd web && npm install && npm run build && cd ..
+
 DATA_ROOT=./data uvicorn app.main:app --host 127.0.0.1 --port 8080
 ```
 
-前端热更新：`cd web && npm run dev`（Vite 5173 代理 `/api`、`/media`、`/encyclopedia` 到 8080）。
+前端热更新：`cd web && npm run dev`（Vite 代理 `/api`、`/media`、`/encyclopedia` 到 8080）。
 
-## 常用脚本
+## 常用命令
 
 ```bash
-python -m app.scripts.import_who_csv                 # 幂等重导 WHO 参考数据
-python -m app.scripts.import_encyclopedia <html>     # 导入百科 HTML
-python -m app.scripts.snapshot_cli                   # 手动一致性快照
-python -m app.scripts.snapshot_cli --status          # 查看备份状态
+python -m app.scripts.import_who_csv              # 重新导入 WHO 参考数据（幂等）
+python -m app.scripts.import_encyclopedia <html>  # 导入百科 HTML
+python -m app.scripts.snapshot_cli                # 手动一致性快照
+python -m app.scripts.snapshot_cli --status       # 查看备份状态
 ```
 
 ## 测试
 
 ```bash
-python -m pytest tests/ -q    # 53 用例，全通过
+python -m pytest tests/ -q
+```
+
+## 项目结构
+
+```
+.
+├── app/                    # 后端：API、服务、仓储、SQLite、脚本
+│   ├── api/                # 路由层
+│   ├── services/           # 业务逻辑
+│   ├── repositories/       # 数据访问
+│   ├── db/                 # 连接、建表、迁移
+│   ├── core/               # 日期、图片、哈希、WHO 等工具
+│   └── scripts/            # 导入与备份脚本
+├── web/                    # 前端：React + Vite
+├── seeds/                  # WHO 参考数据、百科提示文案
+├── tests/                  # pytest 用例
+├── docs/                   # 产品、设计、测试文档
+├── data/                   # 运行时目录模板（真实数据在 DATA_HOST_DIR）
+├── docker-compose.yml
+└── Dockerfile
 ```
 
 ## 文档
 
-| 文档 | 内容 |
-|---|---|
-| `docs/PRD.md` | 产品需求，P0 共 24 条 |
-| `docs/DESIGN.md` | 施工图：文件清单、DDL、接口、时序图、任务分解、共享约定 |
-| `docs/CODE_SUMMARY.md` | 代码摘要、一致性审查、自测结果、已知限制 |
-| `docs/QA_REPORT.md` | 独立测试报告，最终结论 PASS（52/52） |
-| `../成长记录应用-架构方案.md` | 原始架构方案与取舍理由 |
+- [产品需求](docs/PRD.md)
+- [架构方案](docs/ARCHITECTURE.md)
+- [系统设计与任务分解](docs/DESIGN.md)
+- [实现摘要](docs/CODE_SUMMARY.md)
+- [测试报告](docs/QA_REPORT.md)
 
 ## 已知限制
 
-- 定时快照、NAS 单向推送、失败告警、数据导出、迁移向导为 P1/P2 **骨架**，尚未实现业务逻辑。
-- WHO 参考数据为权威近似值（150 行，保证 P3<P50<P97 单调），可替换 `seeds/who/who_reference.csv` 后重导。
-- 百科二字搜索（如「辅食」）走 LIKE 兜底（FTS5 trigram 只索引 3 字符），离线可用。
-- 前端 JS 产物约 1.26MB（gzip 418KB），内网使用可接受。
-- 育儿内容为家庭参考，**不能替代医生面诊**。
+- 定时快照、单向推送、失败告警、数据导出与迁移向导目前只有骨架，未实现完整业务逻辑。
+- WHO 参考数据为权威近似值（150 行，保证 P3 < P50 < P97 单调），可替换 `seeds/who/who_reference.csv` 后重新导入。
+- 两字关键词（如「辅食」）走 LIKE 兜底，因为 FTS5 trigram 只索引 3 字符以上片段；仍完全离线。
+- 前端产物约 1.26 MB（gzip 约 418 KB），内网使用足够。
+- 镜像构建尚未接入 CI，首次 `docker compose up --build` 请留意构建日志。
+
+## 关于本项目
+
+本项目的代码、测试与文档由 **AI 辅助构建**，经人工审阅后发布。使用前请自行评估其适用性；涉及儿童健康的功能（生长曲线解读、育儿百科内容）仅作参考，不能替代专业医疗建议。
+
+## 许可
+
+[MIT](LICENSE)
