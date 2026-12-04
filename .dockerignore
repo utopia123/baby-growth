@@ -1,0 +1,16 @@
+data/
+node_modules/
+web/node_modules/
+.git/
+.gitignore
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+*.log
+.env
+docs/
+tests/
+.pytest_cache/
+dist/

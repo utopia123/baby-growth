@@ -1,0 +1,139 @@
+%% 孩子成长记录应用 · 数据结构与类图
+%% 来源：docs/DESIGN.md §3.2 ｜ 作者：高见远 ｜ 2026-12-02
+%% 说明：上半部分为数据模型（对应 schema.sql），下半部分为分层服务类（Router→Service→Repository）。
+
+classDiagram
+    direction LR
+
+    class Child {
+        +int id
+        +str name
+        +str birth_date
+        +str sex
+        +bool is_preterm
+        +int gestational_weeks
+        +str due_date
+    }
+    class GrowthRecord {
+        +int id
+        +int child_id
+        +str measured_at
+        +float weight_kg
+        +float length_cm
+        +float head_circumference_cm
+        +str notes
+        +float corrected_age_months "derived"
+    }
+    class Milestone {
+        +int id
+        +int child_id
+        +str occurred_at
+        +str title
+        +str category
+        +str description
+    }
+    class Photo {
+        +int id
+        +int child_id
+        +str file_path
+        +str thumb_path
+        +str taken_at
+        +str sha256
+        +bool gps_stripped
+        +str deleted_at
+    }
+    class PhotoLink {
+        +int id
+        +int photo_id
+        +str entity_type
+        +int entity_id
+        +bool is_cover
+    }
+    class Recipe {
+        +int id
+        +str title
+        +int min_age_months
+        +int max_age_months
+        +str steps_json
+        +int cover_photo_id
+    }
+    class RecipeIngredient {
+        +int id
+        +int recipe_id
+        +str name
+        +str quantity
+        +bool allergen_flag
+    }
+    class EncyclopediaVersion {
+        +int id
+        +str version
+        +str sha256
+        +int chapter_count
+        +bool is_current
+    }
+    class WhoReference {
+        +int id
+        +str sex
+        +int age_months
+        +str indicator
+        +float p3
+        +float p50
+        +float p97
+    }
+
+    Child "1" --> "*" GrowthRecord : 拥有
+    Child "1" --> "*" Milestone : 拥有
+    Child "1" --> "*" Photo : 归属(可空)
+    Recipe "1" --> "*" RecipeIngredient : 包含
+    Photo "1" --> "*" PhotoLink : 被关联
+    Milestone "1" --> "*" PhotoLink : 封面/配图
+    Recipe "1" --> "*" PhotoLink : 配图
+
+    class BaseRepo {
+        +Connection conn
+        +find_by(table, id) dict
+        +insert(table, data) int
+        +update(table, id, data) int
+        +transaction() ContextManager
+    }
+    class ChildService {
+        +get(id) Child
+        +create(dto) Child
+        +corrected_age_months(child, at) float
+    }
+    class GrowthService {
+        +list(child_id, range) GrowthRecord[]
+        +upsert(dto) GrowthRecord
+        +curve(child_id, metric) CurveData
+    }
+    class MilestoneService {
+        +create_with_photos(dto) Milestone
+        +list(child_id) Milestone[]
+    }
+    class PhotoService {
+        +upload(file, child_id) tuple
+        +soft_delete(id) bool
+        +purge_all_gps() int
+    }
+    class RecipeService {
+        +create(dto) Recipe
+        +list_by_age(age) Recipe[]
+    }
+    class EncyclopediaService {
+        +search(q) Hit[]
+        +current_version() Version
+        +rollback() Version
+    }
+    class BackupService {
+        +create_snapshot() Snapshot
+        +status() dict
+    }
+
+    ChildService ..> BaseRepo : 使用
+    GrowthService ..> BaseRepo : 使用
+    GrowthService ..> ChildService : 矫正月龄
+    MilestoneService ..> BaseRepo : 原子事务
+    PhotoService ..> BaseRepo : 使用
+    RecipeService ..> BaseRepo : 使用
+    EncyclopediaService ..> BaseRepo : FTS 查询
+    BackupService ..> BaseRepo : integrity_check

@@ -1,0 +1,338 @@
+"""百科 HTML → FTS5 切块索引 + version.json + current.html 指针切换（R-19~R-21，§7.11）。
+
+输入：人工从资料库导出的单文件自包含 HTML（默认位于 data/encyclopedia/incoming/）。
+运行时零在线 API；重复内容按 sha256 幂等。
+"""
+
+from __future__ import annotations
+
+import html as html_module
+import json
+import re
+import shutil
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from app.api.errors import ApiError
+from app.config import (
+    CURRENT_HTML,
+    INCOMING_DIR,
+    VERSIONS_DIR,
+    VERSION_JSON,
+)
+from app.core.constants import CODE_NOT_FOUND, CODE_INTERNAL
+from app.core.dates import now_datetime_str
+from app.core.hashing import sha256_file
+from app.db.connection import write_transaction
+from app.repositories.encyclopedia_repo import EncyclopediaRepo
+
+# 来源标注：仅用于本地记录内容出处，非必需。可在导入时用 --source-url 覆盖。
+DEFAULT_SOURCE_URL = "（本地导入，未提供来源 URL）"
+
+# 业务深链固定 ch05 / ch_growth / ch_milestone；实际 HTML 锚点不同在此映射
+ANCHOR_MAP = {
+    "ch05": "ch05",
+    "ch_growth": "ch_growth",
+    "ch_milestone": "ch_milestone",
+    "growth": "ch_growth",
+    "milestone": "ch_milestone",
+}
+
+_CHAPTER_RE = re.compile(
+    r"<h[12][^>]*\bid=['\"](ch\d{2}|glossary|decisions|quickref)['\"][^>]*>(.*?)</h[12]>",
+    re.IGNORECASE | re.DOTALL,
+)
+_ANCHOR_RE = re.compile(r"\bid=['\"]([^'\"]+)['\"]", re.IGNORECASE)
+_SUBSECTION_RE = re.compile(
+    r"<([a-zA-Z][\w-]*)[^>]*\bid=['\"]([^'\"]+)['\"][^>]*>", re.IGNORECASE
+)
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _strip_tags(fragment: str) -> str:
+    """去标签、反转义、压缩空白，得到可索引纯文本。"""
+    text = _TAG_RE.sub(" ", fragment)
+    text = html_module.unescape(text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _split_long(text: str, max_len: int = 500) -> list[str]:
+    """按句号/问号等边界切成约 200–500 字的块。"""
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text:
+        return []
+    if len(text) <= max_len:
+        return [text]
+    chunks: list[str] = []
+    buffer = ""
+    for sentence in re.split(r"(?<=[。！？!?；;])", text):
+        if buffer and len(buffer) + len(sentence) > max_len:
+            chunks.append(buffer.strip())
+            buffer = ""
+        buffer += sentence
+        while len(buffer) > max_len + 100:
+            chunks.append(buffer[:max_len].strip())
+            buffer = buffer[max_len:]
+    if buffer.strip():
+        chunks.append(buffer.strip())
+    return chunks
+
+
+def parse_chunks(document: str) -> tuple[list[dict[str, str]], int, list[str]]:
+    """切分为 ``(chapter, anchor, title, content)`` 块，返回（块列表, 章数, 锚点列表）。"""
+    anchors = _ANCHOR_RE.findall(document)
+    chapters = list(_CHAPTER_RE.finditer(document))
+    if not chapters:
+        # 兜底：HTML 结构不规范时按 chNN 锚点出现位置粗略切章
+        # 标题优先取锚点后最近的标题标签文本，避免把后续章节内容混进标题
+        chapters = []
+        for match in re.finditer(
+            r"\bid=['\"](ch\d{2}|glossary|decisions|quickref)['\"]", document, re.IGNORECASE
+        ):
+            chapter_id = match.group(1).lower()
+            window = document[match.start() : match.start() + 400]
+            heading = re.search(r"<h[1-3][^>]*>(.*?)</h[1-3]>", window, re.IGNORECASE | re.DOTALL)
+            clean_title = _strip_tags(heading.group(1)).strip()[:80] if heading else chapter_id
+            chapters.append(
+                type(
+                    "_ChapterMatch",
+                    (),
+                    {
+                        "group": lambda self, index, _c=chapter_id, _t=clean_title: (
+                            _c if index == 1 else _t
+                        ),
+                        "end": lambda self, _m=match: _m.end(),
+                        "start": lambda self, _m=match: _m.start(),
+                    },
+                )()
+            )
+
+    chunks: list[dict[str, str]] = []
+    for index, match in enumerate(chapters):
+        chapter = match.group(1).lower()
+        title = _strip_tags(match.group(2))[:80] or chapter
+        start = match.end()
+        end = chapters[index + 1].start() if index + 1 < len(chapters) else len(document)
+        section = document[start:end]
+        subsections = list(_SUBSECTION_RE.finditer(section))
+        if subsections:
+            for sub_index, sub in enumerate(subsections):
+                sub_end = (
+                    subsections[sub_index + 1].start()
+                    if sub_index + 1 < len(subsections)
+                    else len(section)
+                )
+                raw_anchor = sub.group(2)
+                anchor = ANCHOR_MAP.get(raw_anchor, raw_anchor)
+                content = _strip_tags(section[sub.start():sub_end])
+                for piece in _split_long(content):
+                    chunks.append(
+                        {
+                            "chapter": chapter,
+                            "anchor": anchor,
+                            "title": title,
+                            "content": piece,
+                        }
+                    )
+        else:
+            for piece in _split_long(_strip_tags(section)):
+                chunks.append(
+                    {
+                        "chapter": chapter,
+                        "anchor": chapter,
+                        "title": title,
+                        "content": piece,
+                    }
+                )
+    return chunks, len(chapters), anchors
+
+
+def write_version_json(payload: dict[str, Any]) -> None:
+    """写 version.json（DB 与文件双写，供前端只读展示）。"""
+    VERSION_JSON.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+def _version_payload(
+    version: str,
+    file_name: str,
+    digest: str,
+    source_url: str | None,
+    chapter_count: int,
+    anchors: list[str],
+    imported_at: str,
+) -> dict[str, Any]:
+    """组装 version.json 内容。"""
+    return {
+        "version": version,
+        "source_url": source_url or DEFAULT_SOURCE_URL,
+        "imported_at": imported_at,
+        "sha256": digest,
+        "chapter_count": chapter_count,
+        "anchors": anchors,
+    }
+
+
+def _rebuild_fts(conn: sqlite3.Connection, document: str) -> None:
+    """清空并按 50 块一批重建索引。"""
+    repo = EncyclopediaRepo(conn)
+    chunks, _count, _anchors = parse_chunks(document)
+    with write_transaction(conn):
+        repo.clear_fts()
+        for start in range(0, len(chunks), 50):
+            repo.insert_chunks(chunks[start:start + 50])
+
+
+def import_encyclopedia(
+    conn: sqlite3.Connection,
+    html_path: str | Path,
+    source_url: str | None = None,
+) -> dict[str, Any]:
+    """导入一个 HTML 版本：留档 → 建索引 → 切指针 → 冒烟验证（失败回滚）。"""
+    path = Path(html_path)
+    if not path.is_absolute():
+        path = INCOMING_DIR / path.name
+    if not path.exists():
+        raise ApiError(CODE_NOT_FOUND, f"待导入 HTML 不存在：{path}")
+
+    document = path.read_text(encoding="utf-8", errors="replace")
+    digest = sha256_file(path)
+    repo = EncyclopediaRepo(conn)
+    existing = repo.get_version_by_sha(digest)
+    if existing is not None:
+        # 幂等：内容完全一致则只把指针切回该版本，不重复切块
+        version_dir = VERSIONS_DIR / existing["version"]
+        archived = version_dir / f"{existing['version']}.html"
+        if archived.exists():
+            shutil.copyfile(archived, CURRENT_HTML)
+        with write_transaction(conn):
+            repo.set_current(int(existing["id"]))
+        write_version_json(
+            _version_payload(
+                existing["version"],
+                existing["file_name"],
+                digest,
+                existing.get("source_url"),
+                int(existing["chapter_count"]),
+                [],
+                existing.get("imported_at") or now_datetime_str(),
+            )
+        )
+        smoke = "ok" if repo.match_chapter("辅食", "ch05") else "degraded"
+        return {
+            "version": existing["version"],
+            "chapter_count": int(existing["chapter_count"]),
+            "smoke_test": smoke,
+            "reused": True,
+        }
+
+    previous = repo.current_version()
+    previous_document = ""
+    if previous is not None:
+        previous_file = VERSIONS_DIR / previous["version"] / previous["file_name"]
+        if previous_file.exists():
+            previous_document = previous_file.read_text(encoding="utf-8", errors="replace")
+
+    version = "v" + datetime.now().strftime("%Y%m%d_%H%M%S")
+    file_name = f"{version}.html"
+    version_dir = VERSIONS_DIR / version
+    version_dir.mkdir(parents=True, exist_ok=True)
+    archived = version_dir / file_name
+    archived.write_text(document, encoding="utf-8")
+
+    chunks, chapter_count, anchors = parse_chunks(document)
+    if not chunks:
+        raise ApiError(CODE_INTERNAL, "未能从 HTML 中切出任何章节，导入中止")
+
+    with write_transaction(conn):
+        repo.clear_fts()
+        for start in range(0, len(chunks), 50):
+            repo.insert_chunks(chunks[start:start + 50])
+
+    imported_at = now_datetime_str()
+    with write_transaction(conn):
+        new_id = repo.add_version(
+            {
+                "version": version,
+                "file_name": file_name,
+                "sha256": digest,
+                "source_url": source_url or DEFAULT_SOURCE_URL,
+                "chapter_count": chapter_count,
+                "is_current": 0,
+                "imported_at": imported_at,
+            }
+        )
+        repo.set_current(new_id)
+
+    shutil.copyfile(archived, CURRENT_HTML)
+    write_version_json(
+        _version_payload(
+            version, file_name, digest, source_url, chapter_count, anchors, imported_at
+        )
+    )
+
+    # 冒烟验证：搜索“辅食”须命中 ch05；失败则回滚指针与索引到上一版本
+    if not repo.match_chapter("辅食", "ch05"):
+        with write_transaction(conn):
+            if previous is not None:
+                repo.set_current(int(previous["id"]))
+            else:
+                conn.execute(
+                    "UPDATE encyclopedia_versions SET is_current = 0 WHERE id = ?",
+                    (new_id,),
+                )
+            conn.execute("DELETE FROM encyclopedia_versions WHERE id = ?", (new_id,))
+        if previous_document:
+            _rebuild_fts(conn, previous_document)
+        if previous is not None:
+            previous_file = VERSIONS_DIR / previous["version"] / previous["file_name"]
+            if previous_file.exists():
+                shutil.copyfile(previous_file, CURRENT_HTML)
+            write_version_json(
+                _version_payload(
+                    previous["version"],
+                    previous["file_name"],
+                    previous["sha256"],
+                    previous.get("source_url"),
+                    int(previous["chapter_count"]),
+                    [],
+                    previous.get("imported_at") or now_datetime_str(),
+                )
+            )
+        else:
+            CURRENT_HTML.unlink(missing_ok=True)
+            VERSION_JSON.unlink(missing_ok=True)
+        raise ApiError(
+            CODE_INTERNAL,
+            "冒烟验证失败：搜索“辅食”未命中 ch05，已回滚到上一版本",
+        )
+
+    return {
+        "version": version,
+        "chapter_count": chapter_count,
+        "smoke_test": "ok",
+        "reused": False,
+    }
+
+
+def main() -> None:
+    """CLI 入口：python -m app.scripts.import_encyclopedia <path>。"""
+    import argparse
+    import sys
+
+    from app.db.connection import db_connection
+
+    parser = argparse.ArgumentParser(description="导入育儿百科自包含 HTML")
+    parser.add_argument("html_path", help=f"HTML 路径（相对路径视为 {INCOMING_DIR} 下）")
+    parser.add_argument("--source-url", default=None, help="版权来源 URL")
+    args = parser.parse_args()
+    with db_connection() as conn:
+        result = import_encyclopedia(conn, args.html_path, args.source_url)
+    print(f"导入完成：{result['version']}，{result['chapter_count']} 章，冒烟 {result['smoke_test']}")
+    sys.exit(0)
+
+
+__all__ = ["ANCHOR_MAP", "import_encyclopedia", "parse_chunks", "write_version_json"]

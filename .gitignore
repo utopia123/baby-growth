@@ -1,0 +1,71 @@
+# ===== 运行时数据：绝不入库 =====
+data/db/*
+!data/db/.gitkeep
+data/photos/originals/*
+!data/photos/originals/.gitkeep
+data/photos/thumbs/*
+!data/photos/thumbs/.gitkeep
+data/photos/recycle/*
+!data/photos/recycle/.gitkeep
+data/backups/db/daily/*
+!data/backups/db/daily/.gitkeep
+data/backups/db/weekly/*
+!data/backups/db/weekly/.gitkeep
+data/backups/db/monthly/*
+!data/backups/db/monthly/.gitkeep
+data/backups/assets/*
+!data/backups/assets/.gitkeep
+data/exports/*
+!data/exports/.gitkeep
+data/encyclopedia/v/*
+!data/encyclopedia/v/.gitkeep
+data/encyclopedia/incoming/*
+!data/encyclopedia/incoming/.gitkeep
+data/encyclopedia/current.html
+data/backups/manifest.sha256
+
+# SQLite 附属文件（任何位置）
+*.db
+*.db-wal
+*.db-shm
+
+# ===== 密钥与环境 =====
+.env
+.env.local
+.env.*.local
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# ===== Node =====
+web/node_modules/
+web/dist/
+npm-debug.log*
+yarn-error.log*
+
+# ===== 前端构建产物（由 Dockerfile / npm run build 生成）=====
+app/static/*
+!app/static/.gitkeep
+
+# ===== 系统与编辑器 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# ===== 冒烟测试临时目录 =====
+.smoke/
+
+# TypeScript 增量构建缓存
+*.tsbuildinfo

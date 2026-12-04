@@ -1,0 +1,55 @@
+# 孩子成长记录应用 · 容器编排
+# 说明：所有状态落在宿主机 DATA_HOST_DIR（默认 ./data，可用 .env 覆盖）；
+#       该目录必须位于任何双向同步区之外（例如不要放进 Syncthing/网盘同步目录）；
+#       端口仅绑定 127.0.0.1，不做外网暴露。
+#
+# Windows 示例：DATA_HOST_DIR=D:/baby-growth/data
+# Linux/macOS 示例：DATA_HOST_DIR=/srv/baby-growth/data
+
+services:
+  app:
+    build: .
+    image: baby-growth:local
+    container_name: baby-growth-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DATA_ROOT: /data
+      APP_PORT: "8080"
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      BACKUP_CRON_ENABLED: ${BACKUP_CRON_ENABLED:-false}
+      RETENTION_DAILY: ${RETENTION_DAILY:-7}
+      RETENTION_WEEKLY: ${RETENTION_WEEKLY:-4}
+      RETENTION_MONTHLY: ${RETENTION_MONTHLY:-12}
+    volumes:
+      # 宿主机数据目录 -> 容器内 /data（唯一需要备份的目录）
+      - "${DATA_HOST_DIR:-./data}:/data"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  backup:
+    build: .
+    image: baby-growth:local
+    container_name: baby-growth-backup
+    restart: unless-stopped
+    command: ["python", "-m", "app.scripts.backup_daemon"]
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DATA_ROOT: /data
+      APP_PORT: "8080"
+      APP_PASSWORD: ""
+      BACKUP_CRON_ENABLED: ${BACKUP_CRON_ENABLED:-false}
+      RETENTION_DAILY: ${RETENTION_DAILY:-7}
+      RETENTION_WEEKLY: ${RETENTION_WEEKLY:-4}
+      RETENTION_MONTHLY: ${RETENTION_MONTHLY:-12}
+    volumes:
+      - "${DATA_HOST_DIR:-./data}:/data"
+    depends_on:
+      app:
+        condition: service_healthy

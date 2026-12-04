@@ -1,0 +1,157 @@
+"""R-19~R-22 百科：HTML 内嵌、FTS5 搜索、导入幂等、冒烟与版本回滚。"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from app.config import CURRENT_HTML
+from app.db.connection import db_connection
+
+
+class _FakeDateTime:
+    """保证连续导入产生不同版本号，避免同秒 version 唯一键冲突。"""
+
+    _counter = 0
+
+    @classmethod
+    def now(cls):
+        cls._counter += 1
+        return datetime(2026, 1, 1, 0, 0, cls._counter)
+
+
+def _build_html(title: str = "育儿百科 v1", include_food: bool = True) -> str:
+    """构造自包含单文件 HTML：16 章 + 术语/决策/速查附录，ch05 含辅食正文。"""
+    parts = [
+        "<!DOCTYPE html><html><head><meta charset='utf-8'>",
+        f"<title>{title}</title></head><body><h1>{title}</h1>",
+    ]
+    for index in range(1, 17):
+        chapter = f"ch{index:02d}"
+        body = f"<p>这是第 {index} 章的正文，用于验证章节切块与离线全文检索。</p>"
+        if chapter == "ch05":
+            body += (
+                "<p>辅食添加一般从满 6 月龄开始，富铁起步，单一引入并观察 3~5 天。"
+                "辅食添加需要循序渐进，每次只引入一种新食材。</p>"
+                if include_food
+                else "<p>本章介绍日常作息安排与家庭安全注意事项，不涉及喂养主题。</p>"
+            )
+        parts.append(f"<h2 id='{chapter}'>第{index}章 测试章节</h2>{body}")
+    parts.append("<h2 id='glossary'>术语表</h2><p>术语表正文内容。</p>")
+    parts.append("<h2 id='decisions'>决策表</h2><p>决策表正文内容。</p>")
+    parts.append("<h2 id='quickref'>速查表</h2><p>速查表正文内容。</p>")
+    parts.append("<p id='ch_growth'>生长曲线解读参考说明。</p>")
+    parts.append("</body></html>")
+    return "".join(parts)
+
+
+def _import(client, html: str, filename: str = "book.html", source_url: str | None = None):
+    return client.post(
+        "/api/encyclopedia/import",
+        files={"file": (filename, html.encode("utf-8"), "text/html")},
+        data={} if source_url is None else {"source_url": source_url},
+    )
+
+
+def test_import_idempotency_search_and_content(client):
+    """R-19/R-20/R-21：导入→冒烟→幂等→「辅食」命中 ch05→深链锚点→正文可读。"""
+    html = _build_html()
+
+    first = _import(client, html, source_url="https://example.test/book")
+    assert first.status_code == 200, first.text
+    result = first.json()["data"]
+    assert result["smoke_test"] == "ok"
+    assert result["reused"] is False
+    assert result["chapter_count"] == 19
+
+    version = client.get("/api/encyclopedia/version").json()["data"]
+    assert version["version"] == result["version"]
+    assert version["source_url"] == "https://example.test/book"
+    assert version["is_current"] is True
+    assert version["chapter_count"] == 19
+    assert CURRENT_HTML.exists()
+    assert "育儿百科 v1" in CURRENT_HTML.read_text(encoding="utf-8")
+
+    # 二字短查询走 LIKE 兜底，仍须命中 ch05 并高亮
+    short = client.get("/api/encyclopedia/search?q=辅食").json()["data"]
+    assert short["total"] >= 1
+    assert any(hit["chapter"] == "ch05" for hit in short["hits"])
+    assert any("<mark>辅食</mark>" in hit["snippet"] for hit in short["hits"])
+    assert any(hit["anchor"] == "ch05" for hit in short["hits"])
+
+    # 四字查询走原生 trigram MATCH 路径
+    long = client.get("/api/encyclopedia/search?q=辅食添加").json()["data"]
+    assert long["total"] >= 1
+    assert any(hit["chapter"] == "ch05" for hit in long["hits"])
+
+    content = client.get("/api/encyclopedia/content")
+    assert content.status_code == 200
+    assert "育儿百科 v1" in content.text
+
+    # 重复导入同一内容：幂等，不新增版本
+    second = _import(client, html)
+    assert second.status_code == 200
+    assert second.json()["data"]["reused"] is True
+    assert second.json()["data"]["version"] == version["version"]
+    with db_connection() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM encyclopedia_versions").fetchone()[0] == 1
+
+
+def test_import_new_version_and_rollback(client, monkeypatch):
+    """R-21：导入新版切指针，再回滚到旧版并同步 current.html/version.json。"""
+
+    _FakeDateTime._counter = 0
+    monkeypatch.setattr("app.scripts.import_encyclopedia.datetime", _FakeDateTime)
+
+    v1 = _import(client, _build_html("育儿百科 v1")).json()["data"]
+    v2 = _import(client, _build_html("育儿百科 v2")).json()["data"]
+    assert v2["version"] != v1["version"]
+    assert client.get("/api/encyclopedia/version").json()["data"]["version"] == v2["version"]
+    assert "育儿百科 v2" in CURRENT_HTML.read_text(encoding="utf-8")
+    with db_connection() as conn:
+        assert conn.execute(
+            "SELECT COUNT(*) FROM encyclopedia_versions WHERE is_current = 1"
+        ).fetchone()[0] == 1
+
+    rolled = client.post("/api/encyclopedia/rollback")
+    assert rolled.status_code == 200
+    assert rolled.json()["data"]["version"] == v1["version"]
+    assert client.get("/api/encyclopedia/version").json()["data"]["version"] == v1["version"]
+    assert "育儿百科 v1" in CURRENT_HTML.read_text(encoding="utf-8")
+    # 回滚后索引仍可用
+    assert any(
+        hit["chapter"] == "ch05"
+        for hit in client.get("/api/encyclopedia/search?q=辅食").json()["data"]["hits"]
+    )
+
+
+def test_rollback_without_previous_version_returns_40401(client):
+    """异常路径：没有任何上一版本时回滚返回 40401。"""
+    response = client.post("/api/encyclopedia/rollback")
+    assert response.status_code == 404
+    assert response.json()["code"] == 40401
+
+
+def test_failed_smoke_test_rolls_back_to_previous(client, monkeypatch):
+    """异常路径：冒烟「辅食→ch05」失败时回滚上一版本并保留旧索引。"""
+    _FakeDateTime._counter = 0
+    monkeypatch.setattr("app.scripts.import_encyclopedia.datetime", _FakeDateTime)
+    good = _import(client, _build_html("育儿百科 正常版")).json()["data"]
+    assert good["smoke_test"] == "ok"
+
+    bad = _import(client, _build_html("育儿百科 缺章节版", include_food=False), "bad.html")
+    assert bad.status_code == 500, bad.text
+    assert bad.json()["code"] == 50001
+    assert "冒烟验证失败" in bad.json()["message"]
+
+    current = client.get("/api/encyclopedia/version").json()["data"]["version"]
+    assert current == good["version"]
+    assert "育儿百科 正常版" in CURRENT_HTML.read_text(encoding="utf-8")
+    hits = client.get("/api/encyclopedia/search?q=辅食").json()["data"]["hits"]
+    assert any(hit["chapter"] == "ch05" for hit in hits)
+
+
+def test_missing_html_returns_40401(client):
+    """异常路径：导入不存在的 HTML 文件返回 40401。"""
+    response = client.post("/api/encyclopedia/import", json={"html_path": "不存在.html"})
+    assert response.status_code == 404
+    assert response.json()["code"] == 40401

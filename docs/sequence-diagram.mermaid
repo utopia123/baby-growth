@@ -1,0 +1,118 @@
+%% 孩子成长记录应用 · 关键程序调用时序图（共 3 张）
+%% 来源：docs/DESIGN.md §4 ｜ 作者：高见远 ｜ 2026-12-02
+%% 渲染提示：本文件含 3 个独立 sequenceDiagram 块，分别渲染；每块以 %% 图N 标记分隔。
+
+%% ===== 图1：生长记录录入并出曲线（R-07/R-08/R-09）=====
+sequenceDiagram
+    autonumber
+    actor U as 家长
+    participant P as GrowthPage.tsx
+    participant A as growth_api
+    participant D as deps(child_id/口令)
+    participant S as GrowthService
+    participant C as ChildService/dates
+    participant R as GrowthRepo
+    participant W as who.py / who_reference
+    participant E as ECharts(GrowthChart)
+
+    U->>P: 切换指标=体重，点"新增记录"
+    P->>A: POST /api/growth/records {child_id,measured_at,weight_kg,...}
+    A->>D: 校验口令 + child_id 合法
+    D-->>A: ok
+    A->>S: upsert(dto)
+    S->>R: BEGIN IMMEDIATE; 查 (child_id,measured_at)
+    alt 记录已存在
+        R-->>S: 命中 → UPDATE
+    else 新记录
+        R-->>S: INSERT（唯一约束保证）
+    end
+    R-->>S: commit, 返回行
+    S-->>A: GrowthRecord
+    A-->>P: {code:0,data:record}
+    U->>P: 曲线自动刷新
+    P->>A: GET /api/growth/curve?child_id=&metric=weight
+    A->>S: curve(child_id, metric)
+    S->>C: 取 child.sex；对每条记录算矫正月龄<br/>矫正月龄=实际月龄-(40-孕周)/4.345（≤24月）
+    C-->>S: points[含 age_months_corrected]
+    S->>W: 按 sex+metric 取 age 0..24 的 P3/P50/P97
+    W-->>S: reference[]
+    S-->>A: CurveData{points,reference,cutoff_months:24}
+    A-->>P: {code:0,data:CurveData}
+    P->>E: setOption：三条实测序列 + P3/P50/P97 参考带，X=矫正月龄
+    E-->>U: 曲线与参考带同屏渲染
+
+%% ===== 图2：照片上传（sha256 去重 + 缩略图 + GPS 剥离）（R-13/R-14/R-15）=====
+sequenceDiagram
+    autonumber
+    actor U as 家长
+    participant P as PhotosPage.tsx
+    participant A as photos_api
+    participant S as PhotoService
+    participant H as hashing.py
+    participant R as PhotosRepo
+    participant I as image.py(Pillow)
+    participant F as 文件系统 /data/photos
+
+    U->>P: 选择照片 + 归属孩子 + 上传
+    P->>A: POST /api/photos/upload (multipart file, child_id)
+    A->>S: upload(file, child_id)
+    S->>H: sha256(file.stream) 流式计算
+    H-->>S: digest
+    S->>R: find_by_sha256(digest)
+    alt 命中唯一索引（R-13）
+        R-->>S: 已有 photo
+        S-->>A: (photo, reused=true)
+        A-->>P: {code:0,data:{photo,reused:true}}
+        Note over S,P: 不落新文件、不新增记录
+    else 未命中
+        R-->>S: none
+        S->>I: read_exif(file) → taken_at；strip_gps()；<br/>make_thumb(长边800, WebP q=80)
+        I-->>S: taken_at, cleaned_image, thumb_bytes, gps_stripped=1
+        S->>F: 写 originals/YYYY/MM/<YYYYMMDD_HHMMSS_sha8>.<ext><br/>写 thumbs/YYYY/MM/<name>.webp
+        F-->>S: file_path, thumb_path
+        S->>R: BEGIN IMMEDIATE; INSERT photos(sha256=digest,...)
+        R-->>S: commit, photo
+        S-->>A: (photo, reused=false)
+        A-->>P: {code:0,data:{photo,reused:false}}
+    end
+    P->>A: GET /api/photos?child_id=... （列表）
+    A->>S: list(...)
+    S->>R: 查未删除记录
+    R-->>S: rows
+    S-->>A: PhotoDto[]（仅 thumb_url，对外不返回坐标/原图路径）
+    A-->>P: 缩略图瀑布流渲染
+
+%% ===== 图3：手动触发一致性快照（R-23/R-24）=====
+sequenceDiagram
+    autonumber
+    actor U as 家长
+    participant P as SettingsPage.tsx
+    participant A as backup_api
+    participant S as BackupService
+    participant DB as growth.db (WAL)
+    participant FS as 文件系统 /data/backups
+    participant M as manifest.sha256
+
+    U->>P: 设置页点"立即创建快照"
+    P->>A: POST /api/backup/snapshot
+    A->>S: create_snapshot()
+    S->>FS: 确保 db/{daily,weekly,monthly} + assets/ 目录存在（R-24）
+    FS-->>S: dirs ready
+    S->>DB: sqlite3 .backup → backups/db/daily/YYYYMMDD.db<br/>（在线备份 API，自动合并 WAL，产出自包含单文件）
+    DB-->>S: backup 完成，file 路径
+    S->>DB: PRAGMA integrity_check（对新快照连接）
+    alt integrity_check = ok
+        DB-->>S: "ok"
+        S->>FS: 计算快照 sha256，追加 manifest.sha256（含 db + 图片清单）
+        FS-->>S: manifest 写入成功
+        S->>S: 更新 last_snapshot / last_integrity 状态
+        S-->>A: Snapshot{file,integrity:"ok",manifest_sha256,size_bytes}
+        A-->>P: {code:0,data:Snapshot}
+        P-->>U: 回显 ✓ integrity_check=ok / manifest ✓
+    else integrity != ok
+        DB-->>S: 错误信息
+        S-->>A: 抛异常 → code:50001
+        A-->>P: {code:50001,...}
+        P-->>U: 显示"快照校验失败，未计入有效备份"
+    end
+    Note over S,FS: 禁止直接 cp 活动库或三件套；定时(日/周/月)与 NAS 推送为 P1（backup_daemon 预留）
