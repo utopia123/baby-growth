@@ -33,14 +33,94 @@ git clone https://github.com/utopia123/baby-growth.git
 cd baby-growth
 
 cp .env.example .env
-# 编辑 .env，把 DATA_HOST_DIR 指向一个持久化目录
+# 编辑 .env：DATA_HOST_DIR 指向持久化目录，APP_BIND 决定谁能访问
 
 docker compose up -d --build
 ```
 
-启动后访问 <http://127.0.0.1:8080/>，健康检查 <http://127.0.0.1:8080/healthz>。
+启动后在浏览器打开 `http://<宿主机地址>:8080`：
+
+- 本机运行 → `http://127.0.0.1:8080`
+- NAS / 服务器运行 → `http://<NAS 的局域网 IP>:8080`
 
 首次进入请在「儿童档案」录入孩子信息，再录入第一条生长记录。
+
+### 部署到 NAS
+
+群晖、绿联等支持 Docker 的 NAS 都可以直接跑。以数据目录 `/volume1/docker/baby-growth/data` 为例：
+
+1. 在 NAS 上创建数据目录，例如 `/volume1/docker/baby-growth/data`。
+2. 编辑 `.env`：
+
+   ```dotenv
+   DATA_HOST_DIR=/volume1/docker/baby-growth/data
+   APP_BIND=0.0.0.0
+   APP_PORT=8080
+   APP_PASSWORD=          # 建议设一个口令
+   ```
+
+3. 把项目放到 NAS（`git clone` 或用文件管理上传），进入目录执行：
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. 用手机或电脑访问 `http://<NAS 的局域网 IP>:8080`。
+
+`APP_BIND=0.0.0.0` 表示监听所有网卡，局域网内设备都能访问。**不要把这个端口直接映射到公网**；确实需要外网访问时，用反向代理并设置 `APP_PASSWORD`。
+
+## 容器编排（docker-compose.yml）
+
+完整内容如下，也可以直接使用仓库中的文件：
+
+```yaml
+services:
+  app:
+    build: .
+    image: baby-growth:local
+    container_name: baby-growth-app
+    restart: unless-stopped
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DATA_ROOT: /data
+      APP_PORT: "8080"
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      BACKUP_CRON_ENABLED: ${BACKUP_CRON_ENABLED:-false}
+      RETENTION_DAILY: ${RETENTION_DAILY:-7}
+      RETENTION_WEEKLY: ${RETENTION_WEEKLY:-4}
+      RETENTION_MONTHLY: ${RETENTION_MONTHLY:-12}
+    volumes:
+      - "${DATA_HOST_DIR:-./data}:/data"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  backup:
+    build: .
+    image: baby-growth:local
+    container_name: baby-growth-backup
+    restart: unless-stopped
+    command: ["python", "-m", "app.scripts.backup_daemon"]
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DATA_ROOT: /data
+      APP_PORT: "8080"
+      APP_PASSWORD: ""
+      BACKUP_CRON_ENABLED: ${BACKUP_CRON_ENABLED:-false}
+      RETENTION_DAILY: ${RETENTION_DAILY:-7}
+      RETENTION_WEEKLY: ${RETENTION_WEEKLY:-4}
+      RETENTION_MONTHLY: ${RETENTION_MONTHLY:-12}
+    volumes:
+      - "${DATA_HOST_DIR:-./data}:/data"
+    depends_on:
+      app:
+        condition: service_healthy
+```
 
 ## 配置
 
@@ -48,8 +128,9 @@ docker compose up -d --build
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DATA_HOST_DIR` | `./data` | 宿主机数据目录，建议使用绝对路径并放在持久化位置 |
-| `APP_PORT` | `8080` | 宿主机映射端口，仅绑定 `127.0.0.1` |
+| `DATA_HOST_DIR` | `./data` | 宿主机数据目录，建议用绝对路径 |
+| `APP_BIND` | `127.0.0.1` | 监听地址。`0.0.0.0` 允许局域网其他设备访问（NAS 部署用） |
+| `APP_PORT` | `8080` | 宿主机映射端口 |
 | `APP_PASSWORD` | 空 | 单一口令。留空则关闭鉴权，仅适合内网自用 |
 | `TZ` | `Asia/Shanghai` | 时区 |
 | `RETENTION_DAILY` | `7` | 日快照保留份数（定时任务为后续版本） |

@@ -76,10 +76,10 @@ def test_static_frontend_served(client):
 
 
 def test_docker_compose_static_checks():
-    """静态核对 docker-compose：单文件两容器、端口回环、卷映射可配置且默认在项目内。"""
+    """静态核对 docker-compose：单文件两容器、监听地址可配置、卷映射可配置。"""
     text = (BASE_DIR / "docker-compose.yml").read_text(encoding="utf-8")
     assert "${DATA_HOST_DIR:-./data}:/data" in text
-    assert "127.0.0.1:${APP_PORT:-8080}:8080" in text
+    assert "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080" in text
     assert "services:" in text
     assert "app:" in text and "backup:" in text
     assert "ports:" in text

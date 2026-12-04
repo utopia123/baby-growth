@@ -6,10 +6,15 @@
 #   否则数据库可能损坏。请把 DATA_HOST_DIR 指向同步区之外的目录。
 #   需要多设备备份时，改走单向推送，不要双向同步整个数据目录。
 #
-# 端口仅绑定 127.0.0.1，默认不对外网暴露。
+# 监听地址说明：
+#   APP_BIND 默认 127.0.0.1，只有本机能访问，最安全。
+#   部署到 NAS / 服务器并希望局域网内其他设备访问时，把 APP_BIND 设为 0.0.0.0，
+#   然后用 http://<NAS 的局域网 IP>:8080 访问。请勿直接映射到公网。
 #
 # Windows 示例：DATA_HOST_DIR=D:/baby-growth/data
-# Linux/macOS 示例：DATA_HOST_DIR=/srv/baby-growth/data
+# NAS / Linux 示例：
+#   DATA_HOST_DIR=/volume1/docker/baby-growth/data
+#   APP_BIND=0.0.0.0
 
 services:
   app:
@@ -18,7 +23,7 @@ services:
     container_name: baby-growth-app
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8080"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       DATA_ROOT: /data
