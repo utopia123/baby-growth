@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>孩子成长记录 · Logo 方案预览</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --line:#e6e8ec;
+    --ink:#1b1f27; --sub:#6b7280; --brand:#e2543a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:40px 28px 64px; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{max-width:1120px;margin:0 auto 32px}
+  h1{font-size:24px;margin:0 0 8px;letter-spacing:-.3px}
+  .lead{margin:0;color:var(--sub);font-size:14px;line-height:1.7}
+  .grid{
+    max-width:1120px;margin:0 auto;display:grid;gap:20px;
+    grid-template-columns:repeat(auto-fill,minmax(320px,1fr));
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:24px 22px 20px;display:flex;flex-direction:column;gap:16px;
+    box-shadow:0 1px 2px rgba(16,24,40,.04);
+  }
+  .top{display:flex;align-items:center;gap:18px}
+  .big{width:104px;height:104px;flex:0 0 auto;border-radius:24px;display:block}
+  .name{font-size:17px;font-weight:650;margin:0 0 6px}
+  .tag{display:inline-block;font-size:11px;color:#fff;background:#9aa3af;
+       padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:2px;font-weight:500}
+  .desc{margin:0;font-size:13px;color:var(--sub);line-height:1.65}
+  .sizes{display:flex;align-items:center;gap:16px;padding-top:14px;border-top:1px dashed var(--line)}
+  .sizes img{border-radius:6px;display:block}
+  .sizes span{font-size:11px;color:#9aa3af;margin-left:auto}
+  .tabmock{
+    display:flex;align-items:center;gap:8px;background:#eceef2;border-radius:9px 9px 0 0;
+    padding:7px 12px;width:fit-content;font-size:12px;color:#4b5563;
+  }
+  .tabmock img{width:16px;height:16px;border-radius:4px;display:block}
+  footer{max-width:1120px;margin:36px auto 0;color:var(--sub);font-size:13px;line-height:1.8}
+  code{background:#eceef2;padding:1px 6px;border-radius:5px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>孩子成长记录 · Logo 方案（5 选 1）</h1>
+  <p class="lead">
+    五个方向：抽象曲线 / 自然意象 / 字母标 / 具象物件 / 极简几何。
+    每个方案都做了小尺寸测试，16px 还能认出来的是 A、C、E。
+  </p>
+</header>
+
+<div class="grid">
+
+  <div class="card">
+    <div class="top">
+      <img class="big" src="option-a.svg" alt="方案 A">
+      <div>
+        <p class="name">A · 生长曲线<span class="tag">推荐</span></p>
+        <p class="desc">坐标轴 + 上升曲线 + 顶点圆点。最直白地对应产品的第一功能，语义零成本。</p>
+      </div>
+    </div>
+    <div class="sizes">
+      <img src="option-a.svg" width="64" height="64" alt="">
+      <img src="option-a.svg" width="32" height="32" alt="">
+      <img src="option-a.svg" width="16" height="16" alt="">
+      <span>64 / 32 / 16</span>
+    </div>
+    <div class="tabmock"><img src="option-a.svg" alt="">孩子成长记录</div>
+  </div>
+
+  <div class="card">
+    <div class="top">
+      <img class="big" src="option-b.svg" alt="方案 B">
+      <div>
+        <p class="name">B · 小芽</p>
+        <p class="desc">破土而出的两片叶。气质最柔和，偏"养育 / 成长"，但小尺寸下叶形会糊。</p>
+      </div>
+    </div>
+    <div class="sizes">
+      <img src="option-b.svg" width="64" height="64" alt="">
+      <img src="option-b.svg" width="32" height="32" alt="">
+      <img src="option-b.svg" width="16" height="16" alt="">
+      <span>64 / 32 / 16</span>
+    </div>
+    <div class="tabmock"><img src="option-b.svg" alt="">孩子成长记录</div>
+  </div>
+
+  <div class="card">
+    <div class="top">
+      <img class="big" src="option-c.svg" alt="方案 C">
+      <div>
+        <p class="name">C · 字母 B</p>
+        <p class="desc">Baby / Growth 的字母标。最像"正经产品"的一版，缩放稳定性最好。</p>
+      </div>
+    </div>
+    <div class="sizes">
+      <img src="option-c.svg" width="64" height="64" alt="">
+      <img src="option-c.svg" width="32" height="32" alt="">
+      <img src="option-c.svg" width="16" height="16" alt="">
+      <span>64 / 32 / 16</span>
+    </div>
+    <div class="tabmock"><img src="option-c.svg" alt="">孩子成长记录</div>
+  </div>
+
+  <div class="card">
+    <div class="top">
+      <img class="big" src="option-d.svg" alt="方案 D">
+      <div>
+        <p class="name">D · 奶瓶与曲线</p>
+        <p class="desc">具象物件 + 记录曲线。亲和力最强，适合家庭场景；稍显"婴幼儿"，孩子长大后略显稚气。</p>
+      </div>
+    </div>
+    <div class="sizes">
+      <img src="option-d.svg" width="64" height="64" alt="">
+      <img src="option-d.svg" width="32" height="32" alt="">
+      <img src="option-d.svg" width="16" height="16" alt="">
+      <span>64 / 32 / 16</span>
+    </div>
+    <div class="tabmock"><img src="option-d.svg" alt="">孩子成长记录</div>
+  </div>
+
+  <div class="card">
+    <div class="top">
+      <img class="big" src="option-e.svg" alt="方案 E">
+      <div>
+        <p class="name">E · 递进圆点</p>
+        <p class="desc">四点沿曲线递增，寓意数据累积。最抽象、最耐看，但需要配文字才懂。</p>
+      </div>
+    </div>
+    <div class="sizes">
+      <img src="option-e.svg" width="64" height="64" alt="">
+      <img src="option-e.svg" width="32" height="32" alt="">
+      <img src="option-e.svg" width="16" height="16" alt="">
+      <span>64 / 32 / 16</span>
+    </div>
+    <div class="tabmock"><img src="option-e.svg" alt="">孩子成长记录</div>
+  </div>
+
+</div>
+
+<footer>
+  看中哪个直接说编号（A–E）。定下来之后我会：把 <code>assets/logo/logo.svg</code> 替换成该方案 →
+  放到 README 顶部 → 生成 <code>favicon.ico</code> 替换前端默认图标。<br>
+  配色也可以换，比如把珊瑚橙换成青绿或靛蓝，形状不变。
+</footer>
+</body>
+</html>

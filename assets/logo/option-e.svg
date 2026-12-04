@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="递进圆点">
+  <defs>
+    <linearGradient id="e-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7A72D6"/>
+      <stop offset="1" stop-color="#463C93"/>
+    </linearGradient>
+    <linearGradient id="e-dot" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#e-bg)"/>
+  <path d="M64 184 C 96 176 108 152 128 142 C 152 130 168 106 192 74" fill="none"
+        stroke="#FFFFFF" stroke-opacity=".35" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="66" cy="183" r="11" fill="url(#e-dot)"/>
+  <circle cx="106" cy="152" r="15" fill="url(#e-dot)"/>
+  <circle cx="148" cy="124" r="20" fill="#FFD166"/>
+  <circle cx="194" cy="72" r="26" fill="#FFFFFF"/>
+</svg>
