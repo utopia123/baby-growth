@@ -20,7 +20,7 @@
 
 把体重、身长、头围画成看得懂的曲线，把里程碑和照片连成时间线，辅食食谱随手查，还带一份能离线检索的育儿百科。
 
-全部数据就是一个目录：一个 SQLite 文件加一堆图片。**备份 = 打包这个目录，迁移 = 把它拷走**，不依赖任何云服务。
+跑在你自己 NAS 上，数据不经过任何第三方服务器。
 
 ---
 
@@ -30,220 +30,127 @@
 |---|---|---|
 | 📈 | **成长曲线** | 按 WHO 标准画 P3 / P50 / P97 参考带，早产儿自动用矫正月龄 |
 | 🕒 | **大事记** | 倒序时间线，可关联照片并设封面 |
-| 🖼️ | **相册** | 自动去重、生成缩略图、**剥掉照片里的 GPS 定位**，删除进回收站 |
+| 🖼️ | **相册** | 自动去重、生成缩略图、剥掉照片里的定位信息，删除进回收站 |
 | 🍲 | **食谱** | 按月龄筛选，食材标过敏原，附辅食添加原则 |
-| 📖 | **育儿百科** | 导入单文件 HTML，全文搜索 + 章节跳转，完全离线 |
+| 📖 | **育儿百科** | 导入一份离线 HTML，支持全文搜索与章节跳转 |
 | 👨‍👩‍👧 | **多孩** | 数据按孩子隔离，一个实例记多个娃 |
-| 💾 | **一致性备份** | 走 SQLite 在线备份 API，附完整性检查与校验清单 |
+| 💾 | **快照备份** | 网页上点一下生成一致性快照，附完整性检查与校验清单 |
 
-## 🚀 三步跑起来
+## 🚀 部署
 
-前置：NAS 上已装 Docker 与 Compose v2（群晖 Container Manager、绿联、威联通都自带）。
+需要 NAS 上已经装好 Docker（群晖的 Container Manager、绿联、威联通都自带）。
 
-**1. 建数据目录**（SSH 登录 NAS 后执行）
-
-```bash
-sudo mkdir -p /volume1/docker/baby-growth/data
-sudo chown -R 1000:1000 /volume1/docker/baby-growth/data
-```
-
-**2. 放一份 compose**（镜像已发布，**不用下载源码、不用构建**）
+**1. 新建一个文件夹**，在里面放一个 `docker-compose.yml`（每行注释都写了干什么，改不改都行）：
 
 ```yaml
 services:
   app:
     image: ghcr.io/utopia123/baby-growth:latest
-    restart: unless-stopped
+    container_name: baby-growth
+    user: "0:0"                    # 免 chown；想用非 root 就删掉本行并对 data 目录 chown 1000:1000
+    restart: unless-stopped        # 开机自启；手动 stop 后不再拉起
+    environment:
+      TZ: Asia/Shanghai            # 时区，影响所有时间显示
+      APP_PASSWORD: ""             # 留空 = 不设密码；设了之后每台设备要在「设置 → 安全」里填一次
     ports:
-      - "8080:8080"
+      - "8080:8080"                # 冒号左边是 NAS 端口，被占用就换，例如 18080:8080
     volumes:
-      # 改成第 1 步建好的那个数据目录
-      - /volume1/docker/baby-growth/data:/data
+      - ./data:/data               # 数据目录，想放别的盘就改成绝对路径
 ```
 
-**3. 起服务**
+**2. 启动**
 
 ```bash
 docker compose up -d
 ```
 
-镜像约 300 MB，首次拉取 1–3 分钟。完成后用手机或电脑打开：
+首次会拉一个约 300 MB 的镜像，1–3 分钟。
+
+**3. 打开浏览器**
 
 ```
 http://<NAS 的 IP>:8080
 ```
 
-首次进入先在「儿童档案」录入孩子，再录第一条生长记录。
+进去先在「档案」里建一个孩子，再录第一条记录。
+
+数据就落在 compose 同级的 `data/` 目录里。备份频率、保留份数、百科导入这些都在网页的「设置」里改，不用动 compose。
 
 <details>
-<summary><b>🔧 需要访问口令 / 定时备份？展开完整版 compose</b></summary>
-
-<br>
-
-```yaml
-services:
-  app:
-    image: ghcr.io/utopia123/baby-growth:latest
-    container_name: baby-growth-app
-    restart: unless-stopped
-    ports:
-      - "8080:8080"
-    environment:
-      TZ: Asia/Shanghai
-      APP_PASSWORD: 换成你自己的口令
-      BACKUP_CRON_ENABLED: "true"
-    volumes:
-      - /volume1/docker/baby-growth/data:/data
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz', timeout=3).read()"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-
-  backup:
-    image: ghcr.io/utopia123/baby-growth:latest
-    container_name: baby-growth-backup
-    restart: unless-stopped
-    command: ["python", "-m", "app.scripts.backup_daemon"]
-    environment:
-      TZ: Asia/Shanghai
-      BACKUP_CRON_ENABLED: "true"
-    volumes:
-      - /volume1/docker/baby-growth/data:/data
-    depends_on:
-      app:
-        condition: service_healthy
-```
-
-`backup` 容器只在 `BACKUP_CRON_ENABLED=true` 时才有意义；默认 `false` 时它只是驻留，不备份任何东西——日常手动备份在界面里点「立即创建快照」就够。
-
-想改代码自己构建：`git clone` 后把两处 `image:` 换成 `build: .`，再 `docker compose up -d --build`。
-
-</details>
-
-## ⚙️ 配置项
-
-要调的直接写进 compose 的 `environment:`，不加也能跑（都有默认值）：
-
-```yaml
-    environment:
-      TZ: Asia/Shanghai
-      APP_PASSWORD: 换成一个你自己的口令
-```
-
-| 变量 | 默认值 | 说明 |
-|---|---|---|
-| `APP_BIND` | `0.0.0.0` | 监听地址。默认局域网可访问；改 `localhost` 只有 NAS 自己能开 |
-| `APP_PORT` | `8080` | 宿主机端口，被占用就换一个 |
-| `APP_PASSWORD` | 空 | 单一口令。留空 = 关闭鉴权，同网段任何设备都能读写 |
-| `TZ` | `Asia/Shanghai` | 时区，影响所有时间显示 |
-| `BACKUP_CRON_ENABLED` | `false` | 是否开启定时快照 |
-| `RETENTION_DAILY/WEEKLY/MONTHLY` | `7 / 4 / 12` | 日 / 周 / 月快照保留份数 |
-
-设了口令之后，**每个浏览器都要在「设置 → 安全」里填一次**（存在 localStorage）。没填的话所有接口返回 `40101`，页面看起来像坏了。
-
-## 🐳 各 NAS 平台
-
-| 平台 | 代码怎么放 | 数据目录 | 主要坑 |
-|---|---|---|---|
-| **群晖 DSM 7** | Container Manager → 项目 → 新建；或 SSH 到 `/volume1/docker/` 再 `git clone` | `/volume1/docker/baby-growth/data` | 目录属主是 `root`，必须 `chown 1000:1000`；防火墙要放行端口 |
-| **绿联 UGOS** | 文件管理上传，或 SSH | `/volume1/docker/baby-growth/data` | 同上；非 `/volume1` 分区的路径要自己确认 |
-| **威联通 QTS** | Container Station，或 SSH 到 `/share/Container/` | `/share/Container/baby-growth/data` | 共享文件夹默认属主不是 1000 |
-| **其他 Linux / 软路由** | `git clone` 到家目录 | `/srv/baby-growth/data` | 记得开 `ufw` / `firewalld` 端口 |
-
-> 只用图形界面、不敲 `docker compose` 的 NAS：把两个服务分别建成两个容器，**镜像填同一个**（先构建一次），`backup` 容器启动命令改成 `python -m app.scripts.backup_daemon`，卷映射照 compose 抄。
-
-## 💾 备份 · 恢复 · 迁移
-
-**备份**：界面「设置 → 备份 → 立即创建快照」，生成 `backups/db/daily/YYYYMMDD.db` + 完整性检查结果 + sha256 清单。
-
-⚠️ **不要直接 `cp` 正在使用的数据库**：WAL 模式下未合并的事务会丢，运气差还会拷到撕裂页。
-
-**恢复**：
-
-```bash
-docker compose down
-# 取回快照 → 校验 → 覆盖 data/db/growth.db → 删掉残留的 -wal / -shm
-docker compose up -d
-```
-
-**迁移**：`data/` 目录 + `docker-compose.yml` 拷到新机器，`up -d` 即可。
-
-<details>
-<summary><b>🆙 升级与回滚</b></summary>
-
-<br>
-
-升级前先做一次快照——新版本若改了表结构，回滚旧镜像不会自动回滚数据。
-
-```bash
-git pull
-docker compose up -d --build
-```
-
-回滚：`git checkout <上一个可用的 tag>` 后重新 `up -d --build`。
-
-</details>
-
-<details>
-<summary><b>🚑 排障：8 条常见故障</b></summary>
+<summary><b>🚑 常见问题</b></summary>
 
 <br>
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 容器反复重启，日志报 `Permission denied` | 数据目录属主不是 uid 1000 | `sudo chown -R 1000:1000 /volume1/docker/baby-growth/data` 后 `docker compose restart` |
-| 容器 `Restarting`，报 `port is already allocated` | 8080 被别的程序占了 | 改 compose 里的 `ports` |
-| 在 NAS 上能开、手机打不开 | `APP_BIND` 被改成了 `localhost` | 改回 `0.0.0.0`，确认防火墙放行 |
-| 页面能开，操作都提示 `40101` | 设了口令，浏览器还没填 | 「设置 → 安全」填一次 |
-| `/healthz` 返回 503 | 数据库缺失或完整性检查没过 | 看 `docker compose logs app`，必要时从 `backups/` 恢复 |
-| 时间差 8 小时 | 容器时区没生效 | compose 里设 `TZ: Asia/Shanghai` |
-| 构建卡在 `Building wheel for Pillow` | 架构没匹配到预编译 wheel | 确认能访问 PyPI；ARM 机器确认拉的是 arm64 |
-| 写入报 `database is locked` | 库被放进了同步盘，有第二个进程在写 | 数据目录移出同步区 |
+| 手机打不开，NAS 上能开 | 端口被防火墙挡了 | 在 NAS 防火墙放行对应端口 |
+| 页面能开，操作都提示 `40101` | 设了口令，当前浏览器还没填 | 「设置 → 安全」填一次 |
+| 时间差 8 小时 | 时区没生效 | compose 里确认 `TZ: Asia/Shanghai` |
+| 换端口后打不开 | 只改了映射没改访问地址 | 用 `http://<NAS 的 IP>:新端口` 访问 |
+| 想升级到新版本 | — | `docker compose pull && docker compose up -d` |
 
 </details>
 
-## 📖 育儿百科
+<details>
+<summary><b>🛠 从源码构建</b></summary>
 
-仓库**不包含任何第三方百科正文**（版权原因）。请自行准备一份自包含 HTML，通过「设置 → 百科 → 导入」或命令行导入：
+<br>
 
 ```bash
-python -m app.scripts.import_encyclopedia /path/to/encyclopedia.html
+git clone https://github.com/utopia123/baby-growth.git
+cd baby-growth
+docker compose up -d --build
 ```
 
-导入会切分章节、重建全文索引并做冒烟检查（搜「辅食」应命中第 5 章），重复导入幂等、可回滚。
+开发者参考：`pip install -r requirements.txt -r requirements-dev.txt`；`cd web && npm install && npm run build`；`python -m pytest tests/ -q`。
+
+</details>
+
+## 💾 数据与备份
+
+- **数据**：`data/` 一个目录搞定（SQLite 文件 + 照片 + 快照），整个拷走就等于完整迁移。
+- **备份**：网页「设置 → 备份 → 立即创建快照」，生成带完整性检查和校验清单的快照。
+- **恢复**：`docker compose down` → 用快照覆盖 `data/db/growth.db` → 删掉残留的 `-wal` / `-shm` → `docker compose up -d`。
+
+⚠️ 别直接 `cp` 正在用的数据库文件，容易拷到一半撕裂。
+
+## 📖 育儿百科
+
+仓库不含任何第三方百科正文（版权原因）。自己准备一份自包含的 HTML，在网页「设置 → 百科」里导入即可，导入后支持全文搜索和章节跳转，完全离线。
 
 > 百科内容仅供家庭参考，不能替代医生面诊。
 
 ## 🧱 技术栈
 
-后端 Python 3.11 + FastAPI 单进程（同时托管 API 与前端）· SQLite（WAL + FTS5）· React 18 + Vite + TypeScript + ECharts · Pillow 处理图片 · Docker Compose 两容器。
+Python 3.11 + FastAPI 单进程（同时托管接口与页面）· SQLite（WAL + FTS5）· React 18 + Vite + TypeScript + ECharts · Pillow 处理图片 · Docker Compose 部署。
 
 <details>
-<summary><b>📁 目录结构与本地开发</b></summary>
+<summary><b>🚑 常见问题</b></summary>
 
 <br>
 
-```
-app/           后端：api / services / repositories / db / core / scripts
-web/           前端：React + Vite
-seeds/         WHO 参考数据、百科提示文案
-tests/         pytest 用例
-assets/        图标与截图
-data/          运行时目录模板（真实数据在 compose 挂载的目录）
-```
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 手机打不开，NAS 上能开 | 端口被防火墙挡了 | 在 NAS 防火墙放行 8080 |
+| 页面能开，操作都提示 `40101` | 设了口令，当前浏览器还没填 | 「设置 → 安全」填一次 |
+| 时间差 8 小时 | 时区没生效 | compose 里确认 `TZ: Asia/Shanghai` |
+| 换端口后打不开 | 只改了映射没改访问地址 | 用 `http://<NAS 的 IP>:新端口` 访问 |
+| 想升级到新版本 | — | `docker compose pull && docker compose up -d` |
 
-本地跑起来：
+</details>
+
+<details>
+<summary><b>🛠 从源码构建</b></summary>
+
+<br>
 
 ```bash
-pip install -r requirements.txt -r requirements-dev.txt
-cd web && npm install && npm run build && cd ..
-DATA_ROOT=./data uvicorn app.main:app --host localhost --port 8080
-python -m pytest tests/ -q
+git clone https://github.com/utopia123/baby-growth.git
+cd baby-growth
+docker compose up -d --build
 ```
 
-常用脚本：`import_who_csv`（重导 WHO 数据）、`import_encyclopedia`（导入百科）、`snapshot_cli`（手动快照）、`snapshot_cli --status`（备份状态）。
+开发者参考：`pip install -r requirements.txt -r requirements-dev.txt`；`cd web && npm install && npm run build`；`python -m pytest tests/ -q`。
 
 </details>
 
@@ -252,7 +159,6 @@ python -m pytest tests/ -q
 - 定时快照、失败告警、数据导出向导目前只有骨架，未实现完整业务逻辑。
 - WHO 参考数据是权威近似值（150 行），可替换 `seeds/who/who_reference.csv` 后重新导入。
 - 两字关键词（如「辅食」）走 LIKE 兜底——FTS5 trigram 只索引 3 字符以上片段；检索仍完全离线。
-- 镜像由 GitHub Actions 自动构建（amd64 + arm64），`main` 为 `latest`，tag 为版本号。
 
 ## 🤖 关于本项目
 
