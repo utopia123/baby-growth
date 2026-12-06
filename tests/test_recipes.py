@@ -102,3 +102,35 @@ def test_invalid_recipe_payload(client):
     missing = client.get("/api/recipes/99999")
     assert missing.status_code == 404
     assert missing.json()["code"] == 40401
+
+
+def test_recipe_export_and_import_roundtrip(client):
+    """导出再导入：skip 模式不重复，overwrite 模式覆盖同名。"""
+    payload = {
+        "title": "南瓜米糊",
+        "min_age_months": 6,
+        "max_age_months": 9,
+        "steps": ["南瓜蒸熟压泥", "拌入米糊"],
+        "notes": "先试 3 天再加量",
+        "ingredients": [{"name": "南瓜", "quantity": "50g", "allergen_flag": 0}],
+    }
+    assert client.post("/api/recipes", json=payload).status_code == 201
+
+    exported = client.get("/api/recipes/export").json()["data"]
+    assert exported["format"] == "baby-growth/recipes"
+    assert exported["count"] >= 1
+    target = next(item for item in exported["recipes"] if item["title"] == "南瓜米糊")
+    assert target["ingredients"][0]["name"] == "南瓜"
+    assert target["steps"] == ["南瓜蒸熟压泥", "拌入米糊"]
+
+    skipped = client.post("/api/recipes/import?mode=skip", json=exported).json()["data"]
+    assert skipped["skipped"] >= 1
+    assert skipped["created"] == 0
+
+    exported["recipes"] = [dict(target, notes="改过的备注")]
+    overwritten = client.post("/api/recipes/import?mode=overwrite", json=exported).json()["data"]
+    assert overwritten["updated"] >= 1
+
+    listed = client.get("/api/recipes").json()["data"]
+    match = next(item for item in listed if item["title"] == "南瓜米糊")
+    assert match["notes"] == "改过的备注"

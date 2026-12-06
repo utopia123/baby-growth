@@ -6,6 +6,7 @@ import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
 import { useChildContext } from '../context/ChildContext';
 import { useApi } from '../hooks/useApi';
+import { apiGet, apiPost } from '../api/client';
 import { recipesApi } from '../api/endpoints';
 import { ANCHORS } from '../types';
 import type { Ingredient, Recipe, RecipeDetail, RecipeInput } from '../types';
@@ -117,13 +118,67 @@ export default function RecipesPage(): React.ReactElement {
     setForm({ ...form, ingredients: items });
   };
 
+  const handleExport = async (): Promise<void> => {
+    try {
+      const data = await apiGet<Record<string, unknown>>('/recipes/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `recipes-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (reason) {
+      window.alert(`导出失败：${reason instanceof Error ? reason.message : String(reason)}`);
+    }
+  };
+
+  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    let payload: unknown;
+    try {
+      payload = JSON.parse(await file.text());
+    } catch {
+      window.alert('这个文件不是有效的 JSON');
+      return;
+    }
+    try {
+      const result = await apiPost<{
+        created: number;
+        skipped: number;
+        failed: string[];
+      }>('/recipes/import?mode=skip', payload);
+      const failed = result.failed.length ? `，失败 ${result.failed.length} 条` : '';
+      window.alert(`导入完成：新增 ${result.created} 条，跳过同名 ${result.skipped} 条${failed}`);
+      listState.reload();
+    } catch (reason) {
+      window.alert(`导入失败：${reason instanceof Error ? reason.message : String(reason)}`);
+    }
+  };
+
   const tip = detailState.data?.tips?.recipe;
 
   return (
     <section className="page">
       <div className="page-header">
         <h1>食谱</h1>
-        <button type="button" className="btn btn-primary" onClick={openCreate}>+ 新建食谱</button>
+        <div className="header-actions">
+          <button type="button" className="btn btn-small" onClick={() => void handleExport()}>
+            ↓ 导出
+          </button>
+          <label className="btn btn-small upload-button">
+            ↑ 导入
+            <input
+              type="file"
+              accept="application/json,.json"
+              style={{ display: 'none' }}
+              onChange={(event) => void handleImport(event)}
+            />
+          </label>
+          <button type="button" className="btn btn-primary" onClick={openCreate}>+ 新建食谱</button>
+        </div>
       </div>
       <div className="filter-bar">
         <label>最小月龄

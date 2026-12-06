@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import sqlite3
 
-from fastapi import APIRouter, Depends, Query
+from typing import Any
+
+from fastapi import APIRouter, Body, Depends, Query
 
 from app.api.deps import get_db, verify_password
 from app.api.errors import ok
@@ -37,6 +39,22 @@ def create_recipe(
 ) -> dict:
     """新建食谱。"""
     return ok(RecipeService(conn).create(payload.model_dump()))
+
+
+@router.get("/export")
+def export_recipes(conn: sqlite3.Connection = Depends(get_db)) -> dict:
+    """导出全部食谱为 JSON（含食材），用于备份或换设备迁移。"""
+    return ok(RecipeService(conn).export_all())
+
+
+@router.post("/import")
+def import_recipes(
+    payload: dict[str, Any] = Body(...),
+    mode: str = Query(default="skip", description="skip=跳过同名，overwrite=覆盖同名"),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """从导出的 JSON 导入食谱。"""
+    return ok(RecipeService(conn).import_payload(payload, mode))
 
 
 @router.get("/{recipe_id}")

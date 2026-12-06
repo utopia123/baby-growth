@@ -10,7 +10,7 @@ from typing import Any, Mapping
 from app.api.errors import ApiError
 from app.config import TIPS_JSON_PATH
 from app.core.constants import ANCHOR_RECIPE, CODE_NOT_FOUND, CODE_VALIDATION
-from app.core.dates import actual_age_months
+from app.core.dates import actual_age_months, now_datetime_str
 from app.repositories.children_repo import ChildrenRepo
 from app.repositories.milestones_repo import MilestonesRepo
 from app.repositories.recipes_repo import RecipesRepo
@@ -156,6 +156,87 @@ class RecipeService:
             if ingredients is not None:
                 self.repo.replace_ingredients(recipe_id, ingredients)
         return self.get(recipe_id)
+
+    def export_all(self) -> dict[str, Any]:
+        """导出全部食谱（含食材），可直接手改后再导入。"""
+        recipes: list[dict[str, Any]] = []
+        for summary in self.list(None, None, None, None):
+            detail = self.get(int(summary["id"]))
+            recipes.append(
+                {
+                    "title": detail.get("title"),
+                    "min_age_months": detail.get("min_age_months"),
+                    "max_age_months": detail.get("max_age_months"),
+                    "steps": detail.get("steps") or [],
+                    "notes": detail.get("notes"),
+                    "ingredients": [
+                        {
+                            "name": item.get("name"),
+                            "quantity": item.get("quantity"),
+                            "allergen_flag": int(item.get("allergen_flag") or 0),
+                        }
+                        for item in (detail.get("ingredients") or [])
+                    ],
+                }
+            )
+        return {
+            "format": "baby-growth/recipes",
+            "version": 1,
+            "exported_at": now_datetime_str(),
+            "count": len(recipes),
+            "recipes": recipes,
+        }
+
+    def import_payload(self, payload: Mapping[str, Any], mode: str = "skip") -> dict[str, Any]:
+        """导入食谱。mode=skip 跳过同名；mode=overwrite 覆盖同名。"""
+        if mode not in {"skip", "overwrite"}:
+            raise ApiError(CODE_VALIDATION, "mode 只能是 skip 或 overwrite")
+        items = payload.get("recipes")
+        if not isinstance(items, list):
+            raise ApiError(CODE_VALIDATION, "文件格式不对：缺少 recipes 数组")
+
+        existing_by_title = {
+            str(row["title"]).strip(): int(row["id"])
+            for row in self.list(None, None, None, None)
+        }
+        created = updated = skipped = 0
+        failed: list[str] = []
+        for item in items:
+            if not isinstance(item, Mapping):
+                failed.append("存在不是对象的条目")
+                continue
+            title = str(item.get("title") or "").strip()
+            if not title:
+                failed.append("有条目缺少标题")
+                continue
+            dto = {
+                "title": title,
+                "min_age_months": int(item.get("min_age_months") or 0),
+                "max_age_months": int(item.get("max_age_months") or 0),
+                "steps": item.get("steps") or [],
+                "notes": item.get("notes"),
+                "ingredients": item.get("ingredients") or [],
+            }
+            target = existing_by_title.get(title)
+            try:
+                if target is None:
+                    created_row = self.create(dto)
+                    existing_by_title[title] = int(created_row["id"])
+                    created += 1
+                elif mode == "overwrite":
+                    self.update(target, dto)
+                    updated += 1
+                else:
+                    skipped += 1
+            except ApiError as exc:
+                failed.append(f"{title}：{exc.message}")
+        return {
+            "created": created,
+            "updated": updated,
+            "skipped": skipped,
+            "failed": failed,
+            "total": len(items),
+        }
 
     def delete(self, recipe_id: int) -> dict[str, bool]:
         """删除食谱及关联，不删除物理照片。"""
