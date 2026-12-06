@@ -73,3 +73,7 @@ desktop.ini
 # 运行时状态文件
 /data/backups/status.json
 /data/backups/manifest.sha256
+/data/encyclopedia/current.html
+/data/encyclopedia/version.json
+/data/encyclopedia/v/*
+/data/encyclopedia/incoming/*
