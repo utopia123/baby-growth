@@ -60,9 +60,23 @@ class ChildService:
             child.get("due_date"),
         )
 
+    @staticmethod
+    def _check_preterm(data: Mapping[str, Any], existing: Mapping[str, Any] | None = None) -> None:
+        """早产儿必须有孕周或预产期，否则矫正月龄会被悄悄按足月算。"""
+        merged = dict(existing or {})
+        merged.update({key: value for key, value in data.items() if value is not None})
+        if not merged.get("is_preterm"):
+            return
+        if merged.get("gestational_weeks") is None and not merged.get("due_date"):
+            raise ApiError(
+                CODE_VALIDATION,
+                "早产儿需要填写出生孕周或预产期，否则无法计算矫正月龄",
+            )
+
     def create(self, dto: Mapping[str, Any]) -> dict[str, Any]:
         """新建档案。"""
         data = self._normalize(dto, creating=True)
+        self._check_preterm(data)
         try:
             parse_date(data["birth_date"])
             if data.get("due_date"):
@@ -78,6 +92,7 @@ class ChildService:
         if self.repo.get(child_id) is None:
             raise ApiError(CODE_NOT_FOUND, f"儿童档案不存在：child_id={child_id}")
         data = self._normalize(dto, creating=False)
+        self._check_preterm(data, self.repo.get(child_id))
         try:
             if "birth_date" in data:
                 parse_date(data["birth_date"])

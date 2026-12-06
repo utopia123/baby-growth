@@ -18,6 +18,15 @@ export class ApiClientError extends Error {
 
 let password: string = localStorage.getItem(PASSWORD_KEY) ?? '';
 
+/** 同步一份到 cookie：<img src> 没法带自定义请求头，靠浏览器自动携带。 */
+function syncPasswordCookie(value: string): void {
+  if (value) {
+    document.cookie = `app_pw=${encodeURIComponent(value)}; path=/; SameSite=Lax`;
+  } else {
+    document.cookie = 'app_pw=; path=/; Max-Age=0';
+  }
+}
+
 export function setPassword(value: string): void {
   password = value.trim();
   if (password) {
@@ -25,7 +34,11 @@ export function setPassword(value: string): void {
   } else {
     localStorage.removeItem(PASSWORD_KEY);
   }
+  syncPasswordCookie(password);
 }
+
+// 页面加载时补一次，避免老会话只有 localStorage 没有 cookie
+if (password) syncPasswordCookie(password);
 
 export function getPassword(): string {
   return password;
@@ -103,4 +116,12 @@ export async function apiHealthCheck(): Promise<{ status: string; db: boolean; i
     throw new ApiClientError(payload.code, payload.message, response.status);
   }
   return payload.data;
+}
+
+/** 取本地时区的 YYYY-MM-DD（toISOString 是 UTC，东八区凌晨会差一天）。 */
+export function localDateString(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }

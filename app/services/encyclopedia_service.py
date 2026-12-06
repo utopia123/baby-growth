@@ -50,10 +50,19 @@ class EncyclopediaService:
         return load_tips()
 
     def import_html(
-        self, html_path: str, source_url: str | None = None
+        self,
+        html_path: str,
+        source_url: str | None = None,
+        allow_outside: bool = False,
     ) -> dict[str, Any]:
-        """导入新版 HTML（幂等 + 冒烟验证）。"""
-        return import_encyclopedia(self.conn, html_path, source_url)
+        """导入新版 HTML（幂等 + 冒烟验证）。
+
+        ``allow_outside`` 只给「上传接口自己写到 incoming 后的绝对路径」用；
+        网页传入的路径一律限制在 incoming/ 内。
+        """
+        return import_encyclopedia(
+            self.conn, html_path, source_url, allow_outside=allow_outside
+        )
 
     def rollback(self) -> dict[str, str]:
         """把 current.html 指针回退到上一版本并同步 DB 与 version.json。"""

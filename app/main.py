@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.api import backup, children, encyclopedia, growth, health, milestones, photos, recipes
+from app.api import backup, children, encyclopedia, growth, health, media, milestones, photos, recipes
 from app.api.errors import install_error_handlers
 from app.config import ENCYCLOPEDIA_DIR, PHOTOS_DIR, STATIC_DIR, ensure_dirs
 from app.db.connection import close_thread_connection
@@ -52,13 +52,10 @@ app.include_router(photos.router)
 app.include_router(recipes.router)
 app.include_router(encyclopedia.router)
 app.include_router(backup.router)
+app.include_router(media.router)
 
-# 启动前确保挂载目录存在（源码首次运行 / 测试环境同样安全）
+# 启动前确保目录存在（源码首次运行 / 测试环境同样安全）
+# 注意：/media 与 /encyclopedia 走 app/api/media.py 的鉴权路由，
+# 不再用 StaticFiles 直接挂载，否则拿到 URL 就能绕过口令看图。
 ensure_dirs()
-app.mount("/media", StaticFiles(directory=str(PHOTOS_DIR)), name="media")
-app.mount(
-    "/encyclopedia",
-    StaticFiles(directory=str(ENCYCLOPEDIA_DIR)),
-    name="encyclopedia",
-)
 app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")

@@ -70,6 +70,7 @@ async def import_html(
     content_type = request.headers.get("content-type", "")
     html_path: str
     source_url: str | None = None
+    allow_outside = False
     if "multipart/" in content_type:
         form = await request.form()
         upload = form.get("file")
@@ -79,6 +80,7 @@ async def import_html(
         target = INCOMING_DIR / filename
         target.write_bytes(await upload.read())
         html_path = str(target)
+        allow_outside = True  # 这是本接口自己写进 incoming 的文件
         raw_source = form.get("source_url")
         source_url = str(raw_source) if raw_source else None
     else:
@@ -91,7 +93,7 @@ async def import_html(
         html_path = str(body["html_path"])
         source_url = str(body["source_url"]) if body.get("source_url") else None
 
-    return ok(EncyclopediaService(conn).import_html(html_path, source_url))
+    return ok(EncyclopediaService(conn).import_html(html_path, source_url, allow_outside))
 
 
 @router.post("/rollback")

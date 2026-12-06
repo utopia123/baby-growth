@@ -10,12 +10,12 @@ from tests.conftest import create_child, make_image_bytes, upload_photo
 
 
 def test_healthz_ok(client):
-    """正常路径：DB 可用且 integrity_check=ok。"""
+    """正常路径：只做存活探测，不跑全库完整性检查。"""
     response = client.get("/healthz")
     assert response.status_code == 200
     assert response.json() == {
         "code": 0,
-        "data": {"status": "ok", "db": True, "integrity": "ok"},
+        "data": {"status": "ok", "db": True},
         "message": "ok",
     }
 
@@ -34,14 +34,16 @@ def test_healthz_db_disconnected_returns_503(client, monkeypatch):
     assert "数据库不可用" in body["message"]
 
 
-def test_healthz_integrity_failure_returns_503(client, monkeypatch):
-    """异常路径：integrity_check 非 ok 同样 503 + 50001。"""
+def test_healthz_does_not_run_integrity_check(client, monkeypatch):
+    """healthz 每 30 秒被容器调一次，不能在全库扫描上耗时间。"""
 
-    class FakeConnection:
-        def execute(self, sql):
-            if "SELECT 1" in sql:
-                return self
-            return _FakeCursor(("database disk image is malformed",))
+    class Recorder:
+        def __init__(self):
+            self.statements: list[str] = []
+
+        def execute(self, sql, *args):
+            self.statements.append(sql)
+            return self
 
         def fetchone(self):
             return (1,)
@@ -49,18 +51,12 @@ def test_healthz_integrity_failure_returns_503(client, monkeypatch):
         def close(self):
             pass
 
-    class _FakeCursor:
-        def __init__(self, value):
-            self._value = value
-
-        def fetchone(self):
-            return self._value
-
-    monkeypatch.setattr("app.api.health.connect", FakeConnection)
+    recorder = Recorder()
+    monkeypatch.setattr("app.api.health.connect", lambda: recorder)
     response = client.get("/healthz")
-    assert response.status_code == 503
-    assert response.json()["code"] == 50001
-    assert "完整性检查失败" in response.json()["message"]
+
+    assert response.status_code == 200
+    assert not any("integrity_check" in sql for sql in recorder.statements)
 
 
 def test_database_schema_and_pragmas(client):

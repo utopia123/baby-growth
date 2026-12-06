@@ -22,7 +22,7 @@ from app.config import (
     VERSIONS_DIR,
     VERSION_JSON,
 )
-from app.core.constants import CODE_NOT_FOUND, CODE_INTERNAL
+from app.core.constants import CODE_INTERNAL, CODE_NOT_FOUND, CODE_VALIDATION
 from app.core.dates import now_datetime_str
 from app.core.hashing import sha256_file
 from app.db.connection import write_transaction
@@ -186,15 +186,36 @@ def _rebuild_fts(conn: sqlite3.Connection, document: str) -> None:
             repo.insert_chunks(chunks[start:start + 50])
 
 
+MAX_IMPORT_BYTES = 20 * 1024 * 1024
+
+
 def import_encyclopedia(
     conn: sqlite3.Connection,
     html_path: str | Path,
     source_url: str | None = None,
+    allow_outside: bool = False,
 ) -> dict[str, Any]:
-    """导入一个 HTML 版本：留档 → 建索引 → 切指针 → 冒烟验证（失败回滚）。"""
-    path = Path(html_path)
-    if not path.is_absolute():
-        path = INCOMING_DIR / path.name
+    """导入一个 HTML 版本：留档 → 建索引 → 切指针 → 冒烟验证（失败回滚）。
+
+    ``allow_outside=False``（网页导入走这里）时只允许读取 ``incoming/`` 下的文件：
+    否则调用方传一个绝对路径就能读走容器里的任意文件，再把内容发布到 /encyclopedia。
+    命令行导入由本机主人执行，可以传 ``allow_outside=True``。
+    """
+    if allow_outside:
+        path = Path(html_path)
+    else:
+        name = Path(html_path).name
+        if Path(html_path).is_absolute() or "/" in str(html_path) or "\\" in str(html_path):
+            raise ApiError(CODE_VALIDATION, "只接受 incoming/ 目录下的文件名，不接受路径")
+        path = (INCOMING_DIR / name).resolve()
+        try:
+            path.relative_to(INCOMING_DIR.resolve())
+        except ValueError as exc:
+            raise ApiError(CODE_VALIDATION, "文件路径越界") from exc
+    if path.suffix.lower() not in {".html", ".htm"}:
+        raise ApiError(CODE_VALIDATION, "只支持 .html / .htm 文件")
+    if path.exists() and path.stat().st_size > MAX_IMPORT_BYTES:
+        raise ApiError(CODE_VALIDATION, "文件超过 20MB，请先精简再导入")
     if not path.exists():
         raise ApiError(CODE_NOT_FOUND, f"待导入 HTML 不存在：{path}")
 

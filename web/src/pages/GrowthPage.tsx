@@ -7,12 +7,13 @@ import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
 import { useChildContext } from '../context/ChildContext';
 import { useApi } from '../hooks/useApi';
+import { localDateString } from '../api/client';
 import { encyclopediaApi, growthApi } from '../api/endpoints';
 import { ANCHORS, METRICS } from '../types';
 import type { CurveData, GrowthRecord, GrowthRecordInput, MetricKey, TipsPayload } from '../types';
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDateString();
 }
 
 const EMPTY_FORM: GrowthRecordInput = {

@@ -47,7 +47,7 @@ services:
   app:
     image: ghcr.io/utopia123/baby-growth:latest
     container_name: baby-growth
-    user: "0:0"                    # 免 chown；想用非 root 就删掉本行并对 data 目录 chown 1000:1000
+    user: "0:0"                    # 免 chown 的便利做法；想更严格就删掉本行并对 data 目录 chown 1000:1000
     restart: unless-stopped        # 开机自启；手动 stop 后不再拉起
     environment:
       TZ: Asia/Shanghai            # 时区，影响所有时间显示
@@ -105,6 +105,14 @@ docker compose up -d --build
 开发者参考：`pip install -r requirements.txt -r requirements-dev.txt`；`cd web && npm install && npm run build`；`python -m pytest tests/ -q`。
 
 </details>
+
+## 🔒 安全须知
+
+- **口令默认关闭**，为了方便内网开箱即用。一旦要存照片，就把 `APP_PASSWORD` 设上。
+- 设了口令之后，**照片和百科正文一样受保护**：`/media/...` 不再是公开静态目录，而是走鉴权路由。网页里的 `<img>` 靠口令写入的同名 cookie 通过校验。
+- **不要把这个端口映射到公网**。要走公网，前面加一层反向代理上 HTTPS，并把来源限制在你能认的地址。
+- 育儿百科的 HTML 按**不可信内容**处理：页面里用 `sandbox` 加载，脚本不会执行；即便导入的文件带恶意脚本，也读不到主应用的凭据。
+- `user: "0:0"` 是为了免去 chown 的便利做法。想按非 root 跑，删掉这行并把 `data` 目录 `chown 1000:1000`，镜像本身就是以 uid 1000 运行的。
 
 ## 💾 数据与备份
 

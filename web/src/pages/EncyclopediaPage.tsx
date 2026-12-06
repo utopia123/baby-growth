@@ -133,7 +133,13 @@ export default function EncyclopediaPage(): React.ReactElement {
         <div className="card">
           {version ? (
             <>
-              <iframe className="encyc-frame" src={frameSrc} title="育儿百科正文" />
+              <iframe
+                className="encyc-frame"
+                src={frameSrc}
+                title="育儿百科正文"
+                sandbox=""
+                referrerPolicy="no-referrer"
+              />
               <p className="muted">{SOURCE_TEXT} · 当前版本 {version}</p>
             </>
           ) : (

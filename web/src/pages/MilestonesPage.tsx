@@ -6,6 +6,7 @@ import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
 import { useChildContext } from '../context/ChildContext';
 import { useApi } from '../hooks/useApi';
+import { localDateString } from '../api/client';
 import { milestonesApi, photosApi } from '../api/endpoints';
 import { ANCHORS } from '../types';
 import type { Milestone, MilestoneInput, Photo, TipsPayload } from '../types';
@@ -14,7 +15,7 @@ import { encyclopediaApi } from '../api/endpoints';
 const CATEGORIES = ['里程碑', '成长', '其它'];
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDateString();
 }
 
 /** 轻量富文本白名单过滤：只保留基础标签，去掉脚本/事件属性（DESIGN §8 第6条） */
