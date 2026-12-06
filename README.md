@@ -57,13 +57,8 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - "${DATA_HOST_DIR:-./data}:/data"
-```
-
-同目录再写一个 `.env`，把数据目录指向 NAS 上的绝对路径：
-
-```dotenv
-DATA_HOST_DIR=/volume1/docker/baby-growth/data
+      # 改成第 1 步建好的那个数据目录
+      - /volume1/docker/baby-growth/data:/data
 ```
 
 **3. 起服务**
@@ -98,7 +93,7 @@ services:
       APP_PASSWORD: 换成你自己的口令
       BACKUP_CRON_ENABLED: "true"
     volumes:
-      - "${DATA_HOST_DIR:-./data}:/data"
+      - /volume1/docker/baby-growth/data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz', timeout=3).read()"]
       interval: 30s
@@ -115,7 +110,7 @@ services:
       TZ: Asia/Shanghai
       BACKUP_CRON_ENABLED: "true"
     volumes:
-      - "${DATA_HOST_DIR:-./data}:/data"
+      - /volume1/docker/baby-growth/data:/data
     depends_on:
       app:
         condition: service_healthy
@@ -129,11 +124,16 @@ services:
 
 ## ⚙️ 配置项
 
-配置全部走 `.env`（容器内数据根固定为 `/data`）：
+要调的直接写进 compose 的 `environment:`，不加也能跑（都有默认值）：
+
+```yaml
+    environment:
+      TZ: Asia/Shanghai
+      APP_PASSWORD: 换成一个你自己的口令
+```
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DATA_HOST_DIR` | `./data` | NAS 上的数据目录，**必须是绝对路径** |
 | `APP_BIND` | `0.0.0.0` | 监听地址。默认局域网可访问；改 `localhost` 只有 NAS 自己能开 |
 | `APP_PORT` | `8080` | 宿主机端口，被占用就换一个 |
 | `APP_PASSWORD` | 空 | 单一口令。留空 = 关闭鉴权，同网段任何设备都能读写 |
@@ -168,7 +168,7 @@ docker compose down
 docker compose up -d
 ```
 
-**迁移**：`data/` 目录 + `docker-compose.yml` + `.env` 拷到新机器，`up -d` 即可。
+**迁移**：`data/` 目录 + `docker-compose.yml` 拷到新机器，`up -d` 即可。
 
 <details>
 <summary><b>🆙 升级与回滚</b></summary>
@@ -193,12 +193,12 @@ docker compose up -d --build
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 容器反复重启，日志报 `Permission denied` | 数据目录属主不是 uid 1000 | `sudo chown -R 1000:1000 <DATA_HOST_DIR>` 后 `docker compose restart` |
-| 容器 `Restarting`，报 `port is already allocated` | 8080 被别的程序占了 | 改 `.env` 的 `APP_PORT` |
+| 容器反复重启，日志报 `Permission denied` | 数据目录属主不是 uid 1000 | `sudo chown -R 1000:1000 /volume1/docker/baby-growth/data` 后 `docker compose restart` |
+| 容器 `Restarting`，报 `port is already allocated` | 8080 被别的程序占了 | 改 compose 里的 `ports` |
 | 在 NAS 上能开、手机打不开 | `APP_BIND` 被改成了 `localhost` | 改回 `0.0.0.0`，确认防火墙放行 |
 | 页面能开，操作都提示 `40101` | 设了口令，浏览器还没填 | 「设置 → 安全」填一次 |
 | `/healthz` 返回 503 | 数据库缺失或完整性检查没过 | 看 `docker compose logs app`，必要时从 `backups/` 恢复 |
-| 时间差 8 小时 | 容器时区没生效 | `.env` 设 `TZ=Asia/Shanghai` |
+| 时间差 8 小时 | 容器时区没生效 | compose 里设 `TZ: Asia/Shanghai` |
 | 构建卡在 `Building wheel for Pillow` | 架构没匹配到预编译 wheel | 确认能访问 PyPI；ARM 机器确认拉的是 arm64 |
 | 写入报 `database is locked` | 库被放进了同步盘，有第二个进程在写 | 数据目录移出同步区 |
 
@@ -231,7 +231,7 @@ web/           前端：React + Vite
 seeds/         WHO 参考数据、百科提示文案
 tests/         pytest 用例
 assets/        图标与截图
-data/          运行时目录模板（真实数据在 DATA_HOST_DIR）
+data/          运行时目录模板（真实数据在 compose 挂载的目录）
 ```
 
 本地跑起来：
