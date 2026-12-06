@@ -1,14 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="生长曲线">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="小芽">
   <defs>
-    <linearGradient id="a-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#F9926F"/>
-      <stop offset="1" stop-color="#E2543A"/>
+    <linearGradient id="b-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5CC0A9"/>
+      <stop offset="1" stop-color="#2C8A7C"/>
     </linearGradient>
   </defs>
-  <rect width="256" height="256" rx="56" fill="url(#a-bg)"/>
-  <path d="M62 58 V196 H202" fill="none" stroke="#FFFFFF" stroke-opacity=".42"
-        stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M66 182 C 96 178 106 152 128 148 S 160 110 186 94" fill="none"
-        stroke="#FFFFFF" stroke-width="15" stroke-linecap="round"/>
-  <circle cx="190" cy="89" r="16" fill="#FFD166"/>
+  <rect width="256" height="256" rx="56" fill="url(#b-bg)"/>
+  <path d="M128 206 V102" fill="none" stroke="#FFFFFF"
+        stroke-width="14" stroke-linecap="round"/>
+  <path d="M128 152 C 100 152 84 134 82 106 C 112 104 128 122 128 152 Z" fill="#FFFFFF"/>
+  <path d="M128 120 C 152 120 168 100 170 74 C 142 72 128 92 128 120 Z" fill="#FFD166"/>
 </svg>
