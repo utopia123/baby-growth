@@ -41,6 +41,36 @@ export default function SettingsPage(): React.ReactElement {
     }, '');
   };
 
+  const handleRestore = async (file: string, date: string): Promise<void> => {
+    const confirmed = window.confirm(
+      `确定用 ${date} 的快照覆盖当前数据吗？\n\n` +
+        '当前数据库会另存为 .before-restore，但恢复后容器会自动重启，页面会短暂断开。',
+    );
+    if (!confirmed) return;
+    setBusy(true);
+    setMessage('正在恢复，容器重启后会自动刷新…');
+    try {
+      const result = await backupApi.restore(file);
+      setMessage(`已恢复 ${result.file}，容器重启中…`);
+      // 容器会退出并由 restart 策略拉起：轮询健康检查，通了就刷新页面
+      const timer = window.setInterval(async () => {
+        try {
+          const response = await fetch('/healthz');
+          if (response.ok) {
+            window.clearInterval(timer);
+            window.location.reload();
+          }
+        } catch {
+          /* 容器还没起来，继续等 */
+        }
+      }, 1500);
+      window.setTimeout(() => window.clearInterval(timer), 60000);
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+      setBusy(false);
+    }
+  };
+
   const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -86,7 +116,7 @@ export default function SettingsPage(): React.ReactElement {
         </div>
         <p className="muted">
           保留：日 {status?.retention?.daily ?? 7} / 周 {status?.retention?.weekly ?? 4} / 月{' '}
-          {status?.retention?.monthly ?? 12}（定时为 P1）· NAS 推送：未启用(P1)
+          {status?.retention?.monthly ?? 12} · 定时：compose 里设 BACKUP_CRON_ENABLED=true 后每天 03:00 自动执行
         </p>
         <p className="muted">备份目录：{status?.data_root ? `${status.data_root}/backups` : 'backups/'}</p>
         <ul className="dir-list">
@@ -94,10 +124,20 @@ export default function SettingsPage(): React.ReactElement {
           <li>assets：{status?.dirs?.assets ? '✓' : '—'}　manifest：{status?.dirs?.manifest ? '✓' : '—'}　exports：就绪</li>
         </ul>
         {snapshotsState.data && snapshotsState.data.length > 0 && (
-          <ul className="dir-list">
+          <ul className="snapshot-list">
             {snapshotsState.data.slice(0, 8).map((item) => (
               <li key={item.file}>
-                {item.type} · {item.file} · {item.size} B · integrity={item.integrity}
+                <span className="snapshot-name">
+                  {item.date}　<span className="muted">{item.type} · {(item.size / 1024).toFixed(0)} KB · {item.integrity}</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  disabled={busy}
+                  onClick={() => void handleRestore(item.file, item.date)}
+                >
+                  恢复
+                </button>
               </li>
             ))}
           </ul>

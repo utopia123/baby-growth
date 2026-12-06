@@ -102,4 +102,6 @@ export const backupApi = {
   status: () => apiGet<BackupStatus>('/backup/status'),
   snapshot: () => apiPost<Snapshot>('/backup/snapshot'),
   snapshots: () => apiGet<SnapshotItem[]>('/backup/snapshots'),
+  restore: (file: string) =>
+    apiPost<{ file: string; integrity: string; size_bytes: number }>('/backup/restore', { file }),
 };

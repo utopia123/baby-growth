@@ -129,6 +129,13 @@ def _begin_immediate(conn: sqlite3.Connection, attempts: int = 5) -> None:
 
 
 @contextmanager
+def write_transaction_lock() -> Iterator[None]:
+    """只拿写锁、不开事务：用于整库替换这类不能与写事务交叉的动作。"""
+    with _write_lock:
+        yield
+
+
+@contextmanager
 def write_transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     """单写者事务上下文：拿锁 → BEGIN IMMEDIATE → commit/rollback。"""
     with _write_lock:

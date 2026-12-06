@@ -167,3 +167,37 @@ def test_restore_script_recovers_deleted_rows(tmp_path):
     rows = conn.execute("SELECT COUNT(*) FROM children").fetchone()[0]
     conn.close()
     assert rows == 1
+
+
+def test_restore_endpoint_writes_to_target(client, tmp_path, monkeypatch):
+    """网页上的恢复按钮：校验后原子替换，且不会把进程弄崩。"""
+    from app.api import backup as backup_api
+    from app.services import restore_service
+
+    monkeypatch.setattr(backup_api, "EXIT_AFTER_RESTORE", False)
+    monkeypatch.setattr(restore_service, "DB_PATH", tmp_path / "live.db")
+
+    snapshot = client.post("/api/backup/snapshot").json()["data"]
+    response = client.post("/api/backup/restore", json={"file": snapshot["file"]})
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["integrity"] == "ok"
+    assert data["checked"] is True
+    assert (tmp_path / "live.db").exists()
+    assert not (tmp_path / "live.db.restoring").exists()
+
+
+def test_restore_endpoint_rejects_unknown_snapshot(client, monkeypatch):
+    from app.api import backup as backup_api
+
+    monkeypatch.setattr(backup_api, "EXIT_AFTER_RESTORE", False)
+    response = client.post("/api/backup/restore", json={"file": "db/daily/19990101.db"})
+    assert response.status_code == 404
+    assert response.json()["code"] == 40401
+
+
+def test_restore_endpoint_requires_file(client):
+    response = client.post("/api/backup/restore", json={})
+    assert response.status_code == 400
+    assert response.json()["code"] == 40001

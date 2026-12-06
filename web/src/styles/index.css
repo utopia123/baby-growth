@@ -339,6 +339,16 @@ fieldset {
 }
 legend { padding: 0 8px; color: var(--muted); font-weight: 700; font-size: 13px; }
 
+/* ===== 快照列表 ===== */
+.snapshot-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.snapshot-list > li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: var(--radius-sm);
+  border-bottom: 1px dashed var(--border-strong);
+}
+.snapshot-list > li:hover { background: var(--surface-soft); }
+.snapshot-name { font-weight: 600; }
+
 /* ===== 百科 / 设置 ===== */
 .encyc-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; }
 .chapter-nav { display: flex; flex-direction: column; gap: 3px; max-height: 70vh; overflow-y: auto; }
