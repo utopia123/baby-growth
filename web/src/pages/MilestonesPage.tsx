@@ -21,9 +21,13 @@ function today(): string {
 function sanitizeHtml(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const allowed = new Set(['B', 'STRONG', 'I', 'EM', 'P', 'BR', 'UL', 'OL', 'LI', 'DIV', 'SPAN', 'H3', 'H4']);
-  doc.querySelectorAll('*').forEach((element) => {
+  // 只在 body 内部遍历：连 <html>/<body> 一起处理会触发 replaceWith 的多根节点异常
+  Array.from(doc.body.querySelectorAll('*')).forEach((element) => {
     if (!allowed.has(element.tagName)) {
-      element.replaceWith(...Array.from(element.childNodes));
+      const parent = element.parentNode;
+      if (!parent) return;
+      while (element.firstChild) parent.insertBefore(element.firstChild, element);
+      parent.removeChild(element);
       return;
     }
     Array.from(element.attributes).forEach((attribute) => {

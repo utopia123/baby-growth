@@ -3,6 +3,7 @@ import type React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ChildProvider } from './context/ChildContext';
 import TopBar from './components/layout/TopBar';
+import ErrorBoundary from './components/common/ErrorBoundary';
 import ChildrenPage from './pages/ChildrenPage';
 import GrowthPage from './pages/GrowthPage';
 import MilestonesPage from './pages/MilestonesPage';
@@ -17,6 +18,7 @@ export default function App(): React.ReactElement {
       <div className="app-shell">
         <TopBar />
         <main className="main-content">
+          <ErrorBoundary>
           <Routes>
             <Route path="/" element={<Navigate to="/growth" replace />} />
             <Route path="/children" element={<ChildrenPage />} />
@@ -28,6 +30,7 @@ export default function App(): React.ReactElement {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/growth" replace />} />
           </Routes>
+          </ErrorBoundary>
         </main>
       </div>
     </ChildProvider>
