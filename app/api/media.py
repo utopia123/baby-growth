@@ -11,11 +11,12 @@
 from __future__ import annotations
 
 import mimetypes
+import re
 from pathlib import Path
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Header, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 
 from app.api.errors import ApiError
 from app.config import APP_PASSWORD, ENCYCLOPEDIA_DIR, PHOTOS_DIR
@@ -75,10 +76,47 @@ def get_photo_media(
     return _file_response(_resolve(PHOTOS_DIR, path))
 
 
+# 处理后的百科 HTML 缓存：mtime -> 内容
+_HTML_CACHE: dict[str, tuple[float, str]] = {}
+
+
+def _adapt_encyclopedia_html(file_path: Path) -> str:
+    """把导入的百科 HTML 适配到当前页面。
+
+    两件事：
+    1. 去掉 ``<script>``：iframe 已经 sandbox 禁脚本，留着只会白下载；
+    2. 给 ``<details>`` 补 ``open``：章节是折叠的，左侧导航跳过去只会看到
+       一行标题，用户还得再点一次。展开后锚点跳转才真正落到正文。
+
+    原文文件不动（备份、回滚、导出都还是原样），只在响应时转换。
+    """
+    stamp = file_path.stat().st_mtime
+    cached = _HTML_CACHE.get(str(file_path))
+    if cached and cached[0] == stamp:
+        return cached[1]
+
+    raw = file_path.read_text(encoding="utf-8", errors="replace")
+    raw = re.sub(r"<script\b[^>]*>.*?</script>", "", raw, flags=re.IGNORECASE | re.DOTALL)
+
+    def _open_details(match: re.Match[str]) -> str:
+        tag = match.group(0)
+        return tag if re.search(r"\bopen\b", tag, re.IGNORECASE) else f"{tag[:-1]} open>"
+
+    raw = re.sub(r"<details\b[^>]*>", _open_details, raw, flags=re.IGNORECASE)
+    _HTML_CACHE[str(file_path)] = (stamp, raw)
+    return raw
+
+
 @router.get("/encyclopedia/{path:path}", response_model=None)
 def get_encyclopedia_media(
     path: str,
     _guard: None = Depends(verify_media_access),
-) -> FileResponse:
-    """百科正文与历史版本 HTML。"""
-    return _file_response(_resolve(ENCYCLOPEDIA_DIR, path))
+) -> Response:
+    """百科正文与历史版本 HTML（脚本已剥离、章节默认展开）。"""
+    file_path = _resolve(ENCYCLOPEDIA_DIR, path)
+    if file_path.suffix.lower() in {".html", ".htm"}:
+        return HTMLResponse(
+            _adapt_encyclopedia_html(file_path),
+            headers={"Cache-Control": "private, max-age=60"},
+        )
+    return _file_response(file_path)

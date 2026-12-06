@@ -107,14 +107,107 @@ class _Span:
         return self._content_end
 
 
+_TITLE_WINDOW = 900
+
+
+def _chapter_title(document: str, match: "re.Match[str]", fallback: str) -> str:
+    """章节标题：元素自身文字 → .tt → 内部标题标签 → summary → 兜底。"""
+    tag_start = document.rfind("<", 0, match.start())
+    tag = re.match(r"<([a-zA-Z0-9]+)", document[tag_start:]) if tag_start >= 0 else None
+    name = tag.group(1).lower() if tag else ""
+    if name in ("h1", "h2", "h3", "h4"):
+        tag_end = document.find(">", match.end())
+        close = document.find(f"</{name}>", tag_end)
+        if tag_end > 0 and close > tag_end:
+            text = _strip_tags(document[tag_end + 1 : close]).strip()
+            if text:
+                return text[:80]
+
+    window = document[match.start() : match.start() + _TITLE_WINDOW]
+    """从章节起点往后一小段里找标题：.tt 文本 → 标题标签 → summary → 兜底。"""
+    tt = re.search(
+        r"<span[^>]*class=['\"][^'\"]*\btt\b[^'\"]*['\"][^>]*>(.*?)</span>",
+        window,
+        re.IGNORECASE | re.DOTALL,
+    )
+    if tt:
+        text = _strip_tags(tt.group(1)).strip()
+        if text:
+            return text[:80]
+    heading = re.search(r"<h[1-4][^>]*>(.*?)</h[1-4]>", window, re.IGNORECASE | re.DOTALL)
+    if heading:
+        text = _strip_tags(heading.group(1)).strip()
+        if text:
+            return text[:80]
+    summary = re.search(r"<summary[^>]*>(.*?)</summary>", window, re.IGNORECASE | re.DOTALL)
+    if summary:
+        text = _strip_tags(summary.group(1)).strip()
+        if text:
+            return text[:60]
+    return fallback
+
+
 def _collect_chapters(document: str) -> list:
-    """按优先级找出章节节点：约定锚点 → 任意带 id 的 h1/h2 → 无 id 的 h2。"""
-    chapters: list = list(_CHAPTER_RE.finditer(document))
-    if chapters:
-        return chapters
-    chapters = list(_GENERIC_CHAPTER_RE.finditer(document))
-    if chapters:
-        return chapters
+    """按优先级找出章节节点。
+
+    1. 任意标签上的 ``id="ch1" / "ch01"`` —— 最强信号。常见写法有四类：
+       ``<h2 id="ch01">``、``<section id="ch01">``、``<details class="chapter" id="ch1">``、
+       ``<div id="ch01">``，标题分别来自标签内、内部 h3 或 summary。
+       放在最前面，是因为不少书的目录条目本身也是 ``<h2 id="quickref">`` 这种，
+       先匹配 h2 会把目录当章节。
+    2. ``<h1/h2 id="ch01|glossary|decisions|quickref">``
+    3. 只有附录锚点（glossary/decisions/quickref）
+    4. 任意带 id 的 h1/h2
+    5. 无 id 的 h2，按出现顺序编号
+    """
+    chapter_hits = list(re.finditer(r"\bid=['\"](ch\d{1,2})['\"]", document, re.IGNORECASE))
+    if chapter_hits:
+        spans: list[tuple[int, _Span]] = []
+        for match in chapter_hits:
+            chapter_id = match.group(1).lower()
+            spans.append(
+                (
+                    match.start(),
+                    _Span(chapter_id, _chapter_title(document, match, chapter_id), match.start(), match.end(), match.end()),
+                )
+            )
+        # 附录锚点只在正文之后出现时才算章节；书前目录里的 <h2 id="quickref">
+        # 属于导航条目，算进来会把目录当章节
+        first_chapter = min(start for start, _span in spans) if spans else 0
+        appendix: list[tuple[int, _Span]] = []
+        for special in ("glossary", "decisions", "quickref"):
+            hit = re.search(rf"\bid=['\"]{special}['\"]", document, re.IGNORECASE)
+            if hit is None or hit.start() < first_chapter:
+                continue
+            appendix.append(
+                (
+                    hit.start(),
+                    _Span(special, _chapter_title(document, hit, special), hit.start(), hit.end(), hit.end()),
+                )
+            )
+        spans.extend(appendix)
+        spans.sort(key=lambda item: item[0])
+        return [span for _start, span in spans]
+
+    heading_chapters = list(_CHAPTER_RE.finditer(document))
+    if heading_chapters:
+        return heading_chapters
+
+    appendix: list = []
+    for special in ("glossary", "decisions", "quickref"):
+        hit = re.search(rf"\bid=['\"]{special}['\"]", document, re.IGNORECASE)
+        if hit is None:
+            continue
+        appendix.append(
+            _Span(special, _chapter_title(document, hit, special), hit.start(), hit.end(), hit.end())
+        )
+    if appendix:
+        return appendix
+
+    generic = list(_GENERIC_CHAPTER_RE.finditer(document))
+    if generic:
+        return generic
+
     plain = list(_PLAIN_HEADING_RE.finditer(document))
     return [
         _Span(f"sec{index:02d}", _strip_tags(match.group(1)), match.start(), match.end(), match.end())

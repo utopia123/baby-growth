@@ -220,3 +220,54 @@ def test_chapters_endpoint_returns_anchor_and_title(client):
 
 def test_chapters_endpoint_empty_without_import(client):
     assert client.get("/api/encyclopedia/chapters").json()["data"] == []
+
+
+def test_chapters_use_section_ids_not_toc_headings(client):
+    """很多书用 <section id="ch01"><h3>标题</h3> 包章节，目录用 h1/h2。
+
+    章节导航必须认 section 上的 chNN，不能把目录条目当成章节。
+    """
+    topics = ["新生儿护理", "生长发育与曲线", "母乳喂养", "配方粉与混合喂养", "辅食添加"]
+    body = "".join(
+        f"<section id='ch{index:02d}'><h3>{title}</h3><p>{title}的正文内容。</p></section>"
+        for index, title in enumerate(topics, start=1)
+    )
+    toc = (
+        "<h1>育儿百科知识库</h1>"
+        "<h2 id='framework'>核心框架 13 条决策心法</h2>"
+        "<h2 id='quickref'>速查决策表</h2>"
+        "<h2 id='methods'>方法与技术 14 项操作</h2>"
+    )
+    html = f"<html><body>{toc}{body}<section id='glossary'><h3>术语表</h3><p>术语。</p></section></body></html>"
+    assert client.post(
+        "/api/encyclopedia/import",
+        files={"file": ("book2.html", html.encode("utf-8"), "text/html")},
+    ).status_code == 200
+
+    chapters = client.get("/api/encyclopedia/chapters").json()["data"]
+    anchors = [item["anchor"] for item in chapters]
+    assert anchors[:5] == ["ch01", "ch02", "ch03", "ch04", "ch05"]
+    assert chapters[0]["title"] == "新生儿护理"
+    assert "framework" not in anchors
+    assert "glossary" in anchors
+
+
+def test_served_html_strips_scripts_and_expands_chapters(client):
+    """响应百科正文时去掉脚本、展开折叠章节——否则锚点跳过去只看到一行标题。"""
+    html = (
+        "<html><body><h1>测试书</h1>"
+        "<details class='chapter' id='ch1' open><summary><span class='tt'>第1章 甲</span></summary><p>甲正文。</p></details>"
+        "<details class='chapter' id='ch2'><summary><span class='tt'>第2章 乙</span></summary><p>乙正文。</p></details>"
+        "<script>alert('xss')</script>"
+        "<h2 id='ch3'>第3章 丙</h2><p>丙正文。</p>"
+        "</body></html>"
+    )
+    assert client.post(
+        "/api/encyclopedia/import",
+        files={"file": ("fold.html", html.encode("utf-8"), "text/html")},
+    ).status_code == 200
+
+    body = client.get("/encyclopedia/current.html").text
+    assert "<script" not in body
+    assert body.count("<details") == 2
+    assert body.count(" open>") >= 2  # ch1 本来就 open，ch2 被补上

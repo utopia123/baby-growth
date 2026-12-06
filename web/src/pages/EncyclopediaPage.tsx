@@ -28,7 +28,9 @@ function anchorLabel(anchor: string): string {
 /** 导航文案：章节号用中文，标题取百科自身的 h2 文本 */
 function chapterText(chapter: { anchor: string; title: string }): string {
   const head = anchorLabel(chapter.anchor);
-  const title = chapter.title?.trim() ?? '';
+  const raw = chapter.title?.trim() ?? '';
+  // 标题里的补充说明（如「（出生~28天）」）在窄栏里会把行撑成三行，导航只留主标题
+  const title = raw.replace(/[（(][^）)]*[）)]\s*$/, '').trim();
   if (!title) return head || chapter.anchor;
   if (head && title.includes(head)) return title;
   return head ? `${head} ${title}` : title;
