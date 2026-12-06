@@ -1,7 +1,6 @@
 // 设置 / 备份：手动快照、校验状态、目录、百科导入/回滚、GPS 清除（R-21/R-23/R-24）
 import type React from 'react';
 import { useState } from 'react';
-import Disclaimer from '../components/common/Disclaimer';
 import { useApi } from '../hooks/useApi';
 import { backupApi, encyclopediaApi, photosApi } from '../api/endpoints';
 import { getPassword, setPassword } from '../api/client';
@@ -166,7 +165,6 @@ export default function SettingsPage(): React.ReactElement {
         </div>
       </div>
 
-      <Disclaimer />
     </section>
   );
 }

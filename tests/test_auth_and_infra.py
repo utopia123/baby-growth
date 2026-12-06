@@ -75,6 +75,19 @@ def test_static_frontend_served(client):
     assert "text/html" in response.headers.get("content-type", "")
 
 
+def test_spa_route_falls_back_to_index(client):
+    """浏览器直接访问 /settings 这类前端路由时，应返回 HTML 而不是 JSON 404。"""
+    page = client.get("/settings", headers={"Accept": "text/html"})
+    assert page.status_code == 200
+    assert "text/html" in page.headers["content-type"]
+    assert "<div id=\"root\">" in page.text
+
+    # 接口路径仍然返回 JSON 404
+    api = client.get("/api/does-not-exist", headers={"Accept": "text/html"})
+    assert api.status_code == 404
+    assert api.json()["code"] == 40401
+
+
 def test_docker_compose_static_checks():
     """静态核对 docker-compose：单文件两容器、监听地址可配置、卷映射可配置。"""
     text = (BASE_DIR / "docker-compose.yml").read_text(encoding="utf-8")

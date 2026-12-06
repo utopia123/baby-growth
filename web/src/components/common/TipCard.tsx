@@ -1,7 +1,6 @@
 // 百科联动提示卡 + current.html#anchor 深链（R-10/R-18/R-28）
 import type React from 'react';
 import { Link } from 'react-router-dom';
-import Disclaimer from './Disclaimer';
 
 interface TipCardProps {
   title: string;
@@ -18,7 +17,6 @@ export default function TipCard(props: TipCardProps): React.ReactElement {
       <Link className="deep-link" to={`/encyclopedia#${anchor}`}>
         查看百科原文 →
       </Link>
-      <Disclaimer showSource={false} />
     </section>
   );
 }

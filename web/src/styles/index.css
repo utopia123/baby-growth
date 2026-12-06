@@ -84,7 +84,9 @@ a:hover { text-decoration: underline; }
 .nav-link.active { background: var(--primary); color: #fff; box-shadow: 0 3px 0 var(--primary-dark); }
 .nav-link.active:hover { transform: translateY(1px); box-shadow: 0 2px 0 var(--primary-dark); }
 .settings-link { margin-left: auto; }
-.child-switcher { display: flex; align-items: center; gap: 6px; }
+.child-switcher { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.child-switcher select { width: auto; max-width: 150px; }
+.child-switcher .btn { flex-shrink: 0; }
 .main-content { flex: 1; padding: 22px; max-width: 1280px; width: 100%; margin: 0 auto; }
 .app-footer { padding: 0 22px 18px; max-width: 1280px; width: 100%; margin: 0 auto; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
@@ -110,7 +112,7 @@ a:hover { text-decoration: underline; }
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-pill);
   background: var(--surface); color: var(--text);
-  cursor: pointer; font-size: 14px; font-weight: 600;
+  cursor: pointer; font-size: 14px; font-weight: 600; white-space: nowrap;
   transition: transform 0.1s, box-shadow 0.15s, background 0.15s;
   box-shadow: 0 2px 0 var(--border-strong);
 }
@@ -202,7 +204,10 @@ label { display: block; font-size: 13px; color: var(--muted); font-weight: 600; 
   backdrop-filter: blur(3px);
 }
 .modal {
-  width: min(640px, 100%); max-height: 88vh; overflow-y: auto;
+  width: min(640px, 100%);
+  max-height: min(88vh, calc(100vh - 40px));
+  display: flex; flex-direction: column;
+  overflow: hidden;
   background: var(--surface);
   border: 2px solid var(--border);
   border-radius: 24px;
@@ -213,9 +218,10 @@ label { display: block; font-size: 13px; color: var(--muted); font-weight: 600; 
   padding: 16px 20px; border-bottom: 2px solid var(--border);
   background: var(--surface-soft);
   border-radius: 22px 22px 0 0;
+  flex: 0 0 auto;
 }
 .modal-header h2 { margin: 0; }
-.modal-body { padding: 20px; }
+.modal-body { padding: 20px; overflow-y: auto; flex: 1 1 auto; }
 .empty-state {
   padding: 40px 16px; text-align: center; color: var(--muted);
   border: 2px dashed var(--border-strong);
@@ -333,6 +339,20 @@ legend { padding: 0 8px; color: var(--muted); font-weight: 700; font-size: 13px;
 .settings-section { margin-bottom: 20px; }
 .settings-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dir-list { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+
+/* ===== 搜索（百科） ===== */
+.search-form { display: flex; gap: 8px; align-items: center; }
+.search-form input { width: auto; min-width: 200px; }
+.search-results { margin-bottom: 16px; }
+.snippet { display: block; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.snippet mark { background: var(--sun); border-radius: 4px; padding: 0 2px; }
+
+/* ===== 时间线 / 图片选择 / 食谱列表 ===== */
+.timeline-card { padding: 20px; }
+.photo-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+.recipe-list { padding: 12px; }
+.btn.disabled { opacity: 0.55; pointer-events: none; }
+.disclaimer-main { font-weight: 600; }
 
 @media (max-width: 900px) {
   .two-column, .encyc-layout { grid-template-columns: 1fr; }

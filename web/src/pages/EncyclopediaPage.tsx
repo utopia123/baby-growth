@@ -2,7 +2,6 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import Disclaimer from '../components/common/Disclaimer';
 import EmptyState from '../components/common/EmptyState';
 import { useApi } from '../hooks/useApi';
 import { encyclopediaApi } from '../api/endpoints';
@@ -139,7 +138,6 @@ export default function EncyclopediaPage(): React.ReactElement {
           ) : (
             <EmptyState emoji="📚" message="百科尚未导入。请先在「设置」页导入从资料库导出的人工 HTML 文件。" />
           )}
-          <Disclaimer />
         </div>
       </div>
     </section>

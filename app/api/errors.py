@@ -10,9 +10,10 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.config import STATIC_DIR
 from app.core.constants import (
     CODE_CONFLICT,
     CODE_INTERNAL,
@@ -22,6 +23,9 @@ from app.core.constants import (
     CODE_VALIDATION,
     ERROR_HTTP_STATUS,
 )
+
+# 这些前缀下的 404 必须返回 JSON；其余视为前端路由，交回 index.html 由 SPA 处理
+_API_PREFIXES = ("/api", "/media", "/encyclopedia/", "/healthz")
 
 
 class ApiError(Exception):
@@ -85,9 +89,16 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_exception_handler(
-        _request: Request, exc: StarletteHTTPException
-    ) -> JSONResponse:
+        request: Request, exc: StarletteHTTPException
+    ) -> JSONResponse | FileResponse:
         if exc.status_code == 404:
+            # 前端是单页应用：/growth、/settings 这类路径在磁盘上没有对应文件，
+            # 直接回 index.html 由 React Router 接管；接口路径仍然返回 JSON。
+            path = request.url.path
+            wants_html = "text/html" in request.headers.get("accept", "")
+            index = STATIC_DIR / "index.html"
+            if wants_html and not path.startswith(_API_PREFIXES) and index.exists():
+                return FileResponse(index)
             return JSONResponse(
                 status_code=404,
                 content=error_body(CODE_NOT_FOUND, "资源不存在"),
