@@ -1,5 +1,6 @@
-// 通用弹窗
+// 通用弹窗：渲染到 body，避免被父级 backdrop-filter / transform 限制定位
 import type React from 'react';
+import { createPortal } from 'react-dom';
 
 interface ModalProps {
   title: string;
@@ -8,7 +9,7 @@ interface ModalProps {
 }
 
 export default function Modal(props: ModalProps): React.ReactElement {
-  return (
+  return createPortal(
     <div className="modal-backdrop" onClick={props.onClose}>
       <div
         className="modal"
@@ -25,6 +26,7 @@ export default function Modal(props: ModalProps): React.ReactElement {
         </div>
         <div className="modal-body">{props.children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

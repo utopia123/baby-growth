@@ -80,7 +80,7 @@ export default function ChildSwitcher(): React.ReactElement {
         + 添加孩子
       </button>
       {current && (
-        <button type="button" className="btn btn-small btn-ghost" onClick={openEdit}>
+        <button type="button" className="btn btn-small" onClick={openEdit}>
           编辑档案
         </button>
       )}
@@ -126,22 +126,7 @@ export default function ChildSwitcher(): React.ReactElement {
               是否早产
             </label>
             <label>
-              出生孕周（早产儿填写，如 32）
-              <input
-                type="number"
-                min={20}
-                max={45}
-                value={form.gestational_weeks ?? ''}
-                onChange={(event) =>
-                  setForm({
-                    ...form,
-                    gestational_weeks: event.target.value ? Number(event.target.value) : null,
-                  })
-                }
-              />
-            </label>
-            <label>
-              预产期（可选，用于矫正月龄）
+              预产期（早产儿填，用于矫正月龄）
               <input
                 type="date"
                 value={form.due_date ?? ''}

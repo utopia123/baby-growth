@@ -3,7 +3,6 @@ import type React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ChildProvider } from './context/ChildContext';
 import TopBar from './components/layout/TopBar';
-import Disclaimer from './components/common/Disclaimer';
 import ChildrenPage from './pages/ChildrenPage';
 import GrowthPage from './pages/GrowthPage';
 import MilestonesPage from './pages/MilestonesPage';
@@ -30,9 +29,6 @@ export default function App(): React.ReactElement {
             <Route path="*" element={<Navigate to="/growth" replace />} />
           </Routes>
         </main>
-        <footer className="app-footer">
-          <Disclaimer />
-        </footer>
       </div>
     </ChildProvider>
   );

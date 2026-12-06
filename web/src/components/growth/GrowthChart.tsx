@@ -14,101 +14,108 @@ export default function GrowthChart(props: {
     return <EmptyState emoji="📊" message="WHO 参考数据尚未导入，请在设置页确认初始化完成。" />;
   }
 
-  // 参考带用两条堆叠序列实现：透明下限 + 半透明 (P97-P3) 区间
-  const p3Lower = data.reference.map((row) => [row.age_months, row.p3]);
-  const bandWidth = data.reference.map((row) => [
-    row.age_months,
-    Number((row.p97 - row.p3).toFixed(3)),
-  ]);
+  const p3 = data.reference.map((row) => [row.age_months, row.p3]);
   const p50 = data.reference.map((row) => [row.age_months, row.p50]);
+  const p97 = data.reference.map((row) => [row.age_months, row.p97]);
+  const band = data.reference.map((row) => [row.age_months, row.p3, row.p97]);
   const measured = data.points.map((point) => [
     Number(point.age_months_corrected.toFixed(3)),
     point.value,
   ]);
 
   const option = {
-    animationDuration: 400,
+    animation: false,
     tooltip: {
       trigger: 'axis',
       formatter: (raw: unknown) => {
         const list = raw as Array<{
           seriesName: string;
-          value: [number, number];
+          value: number[];
           axisValue: number;
         }>;
         if (!list.length) return '';
         const lines = list
-          .filter((item) => !item.seriesName.startsWith('参考带'))
+          .filter((item) => ['实测', 'P50', 'P3', 'P97'].includes(item.seriesName))
           .map((item) => `${item.seriesName}：${item.value[1]} ${unit}`);
         return `矫正月龄 ${list[0].axisValue}<br/>${lines.join('<br/>')}`;
       },
     },
-    legend: { data: ['实测', 'P50', 'P3', 'P97'], bottom: 0 },
-    grid: { left: 52, right: 24, top: 28, bottom: 52 },
+    legend: { data: ['实测', 'P50', 'P3', 'P97'], top: 6, left: 'center', itemGap: 14 },
+    grid: { left: 50, right: 22, top: 46, bottom: 46 },
     xAxis: {
       type: 'value',
       name: '矫正月龄(月)',
+      nameLocation: 'middle',
+      nameGap: 26,
       min: 0,
       max: data.cutoff_months || 24,
-      nameLocation: 'middle',
-      nameGap: 30,
     },
     yAxis: { type: 'value', name: unit, scale: true },
     series: [
       {
-        name: '参考带下限',
-        type: 'line',
-        stack: 'who-band',
-        data: p3Lower,
-        symbol: 'none',
-        lineStyle: { opacity: 0 },
-        areaStyle: { opacity: 0 },
-        silent: true,
-        tooltip: { show: false },
-      },
-      {
+        // 参考带：用 custom 系列逐点画矩形，避免堆叠在数值轴上算歪
         name: '参考带',
-        type: 'line',
-        stack: 'who-band',
-        data: bandWidth,
-        symbol: 'none',
-        lineStyle: { opacity: 0 },
-        areaStyle: { color: 'rgba(64, 158, 110, 0.16)' },
+        type: 'custom',
         silent: true,
-        tooltip: { show: false },
+        z: 1,
+        data: band,
+        renderItem: (params, api) => {
+          const low = api.coord([api.value(0), api.value(1)]);
+          const high = api.coord([api.value(0), api.value(2)]);
+          const plotWidth = (params.coordSys as unknown as { width: number }).width;
+          const step = plotWidth / Math.max(data.reference.length - 1, 1);
+          return {
+            type: 'rect',
+            shape: {
+              x: low[0] - step / 2,
+              y: high[1],
+              width: step + 1,
+              height: Math.max(low[1] - high[1], 0),
+            },
+            style: { fill: 'rgba(88, 200, 174, 0.16)' },
+          };
+        },
       },
       {
         name: 'P3',
         type: 'line',
-        data: p3Lower,
-        symbol: 'none',
-        lineStyle: { color: '#8bb9a0', type: 'dashed' },
+        data: p3,
+        showSymbol: false,
+        lineStyle: { color: '#9fd9cc', type: 'dashed', width: 1.5 },
+      },
+      {
+        name: 'P97',
+        type: 'line',
+        data: p97,
+        showSymbol: false,
+        lineStyle: { color: '#9fd9cc', type: 'dashed', width: 1.5 },
       },
       {
         name: 'P50',
         type: 'line',
         data: p50,
-        symbol: 'none',
-        lineStyle: { color: '#2f8f5b', width: 2 },
-      },
-      {
-        name: 'P97',
-        type: 'line',
-        data: data.reference.map((row) => [row.age_months, row.p97]),
-        symbol: 'none',
-        lineStyle: { color: '#8bb9a0', type: 'dashed' },
+        showSymbol: false,
+        lineStyle: { color: '#3aa77f', width: 2 },
       },
       {
         name: '实测',
         type: 'line',
         data: measured,
         smooth: true,
-        symbolSize: 8,
-        lineStyle: { color: '#d97706', width: 2.5 },
-        itemStyle: { color: '#d97706' },
+        symbolSize: 7,
+        lineStyle: { color: '#ff8a6b', width: 3 },
+        itemStyle: { color: '#ff8a6b', borderColor: '#fff', borderWidth: 2 },
       },
     ],
   } as EChartsOption;
 
-  return <ReactECharts option={option} notMerge style={{ height: 380 }} />;
+  return (
+    <ReactECharts
+      key={`${props.unit}-${data.points.length}-${data.reference.length}`}
+      option={option}
+      notMerge
+      lazyUpdate={false}
+      style={{ height: 400, width: '100%' }}
+    />
+  );
 }
