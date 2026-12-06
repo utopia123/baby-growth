@@ -50,10 +50,7 @@ cp .env.example .env      # 至少改 DATA_HOST_DIR 与 APP_BIND，见「第 2 �
 docker compose up -d --build
 ```
 
-启动后打开 `http://<宿主机地址>:8080`：
-
-- 本机运行 → `http://127.0.0.1:8080`
-- NAS / 服务器 → `http://<局域网 IP>:8080`（需把 `APP_BIND` 设为 `0.0.0.0`）
+部署完成后，在局域网内任意设备打开 `http://<NAS 的 IP>:8080`（例如 `http://192.168.1.10:8080`）。
 
 首次进入请先在「儿童档案」录入孩子信息，再录入第一条生长记录。
 
@@ -68,7 +65,7 @@ docker compose up -d --build
 | Docker 已安装 | `docker --version` | 输出 `Docker version 20.10` 或更高 |
 | Compose v2 | `docker compose version` | 有输出。**是 `docker compose`（空格），不是老的 `docker-compose`（连字符）** |
 | 守护进程在跑 | `docker info` | 不报 `Cannot connect to the Docker daemon` |
-| 端口空闲 | Windows `netstat -ano \| findstr :8080`<br>Linux `ss -lntp \| grep 8080` | 无输出。被占用就改 `APP_PORT` |
+| 端口空闲 | `ss -lntp \| grep 8080` | 无输出。被占用就改 `APP_PORT` |
 | 磁盘够用 | `docker system df` | ≥ 2 GB（镜像约 600 MB，另加数据与照片） |
 
 架构不用操心：`python:3.11-slim` 与 `node:20-alpine` 都有 amd64 / arm64 两套，群晖、绿联的 ARM 机型也能直接构建。
@@ -84,23 +81,17 @@ docker compose up -d --build
 
 | 平台 | 建议路径 |
 |---|---|
-| Windows | `D:\baby-growth\data` |
 | 群晖 DSM | `/volume1/docker/baby-growth/data` |
 | 绿联 UGOS | `/volume1/docker/baby-growth/data` |
 | 威联通 QTS | `/share/Container/baby-growth/data` |
-| 通用 Linux | `/srv/baby-growth/data` |
+| 通用 Linux / 软路由 | `/srv/baby-growth/data` |
 
 创建并授权：
 
 ```bash
-# Linux / NAS（SSH 登录后执行）
+# SSH 登录 NAS 后执行
 sudo mkdir -p /volume1/docker/baby-growth/data
 sudo chown -R 1000:1000 /volume1/docker/baby-growth/data
-```
-
-```powershell
-# Windows（Docker Desktop 用 WSL2 后端，通常不需要额外授权）
-New-Item -ItemType Directory -Force -Path D:\baby-growth\data
 ```
 
 ### 第 2 步 · 写 `.env`
@@ -109,12 +100,12 @@ New-Item -ItemType Directory -Force -Path D:\baby-growth\data
 cp .env.example .env
 ```
 
-完整内容：
+完整内容（以群晖 / 绿联的路径为例）：
 
 ```dotenv
 TZ=Asia/Shanghai
-DATA_HOST_DIR=D:/baby-growth/data
-APP_BIND=127.0.0.1
+DATA_HOST_DIR=/volume1/docker/baby-growth/data
+APP_BIND=0.0.0.0
 APP_PORT=8080
 APP_PASSWORD=
 BACKUP_CRON_ENABLED=false
@@ -123,13 +114,14 @@ RETENTION_WEEKLY=4
 RETENTION_MONTHLY=12
 ```
 
-**必须改的三项：**
+**必须改的两项：**
 
 | 变量 | 改成什么 | 不改的后果 |
 |---|---|---|
-| `DATA_HOST_DIR` | 第 1 步建好的**绝对路径** | 数据落进项目内 `./data`，一次 `git clean` 全没 |
-| `APP_BIND` | 要给手机 / 平板用就写 `0.0.0.0` | 只有宿主机自己能打开，手机连不上 |
-| `APP_PASSWORD` | 局域网里不止你一个人时，设一个 | 任何能连到这个端口的人都能读写全部数据 |
+| `DATA_HOST_DIR` | 第 1 步建好的**绝对路径** | 数据落进项目内 `./data`，重新拉代码就全没 |
+| `APP_PASSWORD` | 家里局域网不止你一个人时，设一个 | 同一网段任何设备都能读写全部数据 |
+
+`APP_BIND` 默认已经是 `0.0.0.0`，NAS 部署不用动；只有在你想彻底拒绝局域网访问时才改回 `127.0.0.1`。
 
 生成一个随机口令：
 
@@ -153,9 +145,10 @@ docker compose up -d --build
 ### 第 4 步 · 验证部署
 
 ```bash
+# 以下命令在 NAS 的 SSH 里执行
 docker compose ps           # 两个容器都 running，app 的 STATUS 带 (healthy)
 docker compose logs -f app  # 应看到 Uvicorn running on http://0.0.0.0:8080
-curl http://127.0.0.1:8080/healthz
+curl http://localhost:8080/healthz
 ```
 
 `/healthz` 正常返回：
@@ -186,15 +179,14 @@ data/
 
 > 口令存在浏览器 localStorage 里，**每个浏览器 / 设备都要各自填一次**。没填的话所有接口返回 `40101`，页面看起来像坏了。
 
-## 🐳 各平台部署要点
+## 🐳 各 NAS 平台部署要点
 
 | 平台 | 代码怎么放 | 数据目录 | 主要坑 |
 |---|---|---|---|
-| **Windows + Docker Desktop** | `git clone` 到任意盘 | `D:/baby-growth/data` | 项目别放在 OneDrive 同步目录里 |
 | **群晖 DSM 7** | Container Manager → 项目 → 新建；或 SSH 到 `/volume1/docker/` 再 `git clone` | `/volume1/docker/baby-growth/data` | 目录属主是 `root`，必须 `chown 1000:1000`；防火墙要放行端口 |
 | **绿联 UGOS** | 文件管理上传，或 SSH | `/volume1/docker/baby-growth/data` | 同上；非 `/volume1` 分区的路径要自己确认 |
 | **威联通 QTS** | Container Station，或 SSH 到 `/share/Container/` | `/share/Container/baby-growth/data` | 共享文件夹默认属主不是 1000 |
-| **通用 Linux** | `git clone` 到家目录 | `/srv/baby-growth/data` | 记得开 `ufw` / `firewalld` 端口 |
+| **其他 Linux / 软路由** | `git clone` 到家目录 | `/srv/baby-growth/data` | 记得开 `ufw` / `firewalld` 端口 |
 
 > **只用图形界面、不敲 `docker compose` 的 NAS**：把 compose 里两个服务分别建成两个容器，**镜像填同一个**（先构建一次），`backup` 容器把启动命令改成 `python -m app.scripts.backup_daemon`，卷映射与环境变量照 compose 抄。
 
@@ -203,9 +195,9 @@ data/
 
 ## 🧩 容器编排（docker-compose.yml）
 
-### 极简版（本机自用，7 行）
+### 极简版（单容器，7 行）
 
-所有环境变量在代码里都有默认值，所以只要路径和端口，其余全可以省：
+所有环境变量在代码里都有默认值，只要数据目录和端口，其余全可以省：
 
 ```yaml
 services:
@@ -213,36 +205,36 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:8080"
+      - "8080:8080"
     volumes:
-      - ./data:/data
+      - /volume1/docker/baby-growth/data:/data
 ```
 
 ```bash
 docker compose up -d --build
 ```
 
-就这些。数据落在项目内 `./data`，只有本机能访问，备份走界面里的「立即创建快照」。
+就这些。`8080:8080` 默认监听所有网卡，局域网内手机、平板、电脑都能直接访问；备份走界面里的「立即创建快照」。
 
-**什么时候该升级到下面的完整版：**
+**什么时候才需要下面的完整版：**
 
 | 需求 | 极简版够不够 |
 |---|---|
-| 手机 / 平板访问 | ❌ 把 `127.0.0.1:8080:8080` 改成 `0.0.0.0:8080:8080` 即可 |
-| 数据目录放到别的盘 | ❌ 把 `./data` 改成绝对路径即可 |
+| 手机 / 平板访问 | ✅ 默认就支持 |
 | 设访问口令 | ❌ 加一行 `environment: { APP_PASSWORD: xxx }` |
 | 定时自动备份 | ❌ 需要 `backup` 容器（完整版里有） |
 | 容器挂了自动重启 | ✅ 已有 `restart: unless-stopped` |
+| 换端口 / 换数据盘 | ✅ 改两行即可 |
 
 ### 完整版（NAS / 需要备份与口令）
 
 仓库里已经有这个文件，逐项都带注释，完整内容如下：
 
 ```yaml
-# 孩子成长记录 · 容器编排
+# 孩子成长记录 · 容器编排（面向 NAS 部署）
 #
 # 用法：
-#   cp .env.example .env        # 至少改 DATA_HOST_DIR 与 APP_BIND
+#   cp .env.example .env        # 至少改 DATA_HOST_DIR 为 NAS 上的绝对路径
 #   docker compose up -d --build
 #
 # 两条硬规则：
@@ -260,8 +252,8 @@ services:
     restart: unless-stopped         # 开机自启；手动 stop 之后不再拉起
     ports:
       # 宿主机监听地址:端口 -> 容器内固定 8080
-      # 127.0.0.1 只有本机能访问；NAS 要给局域网访问就改 0.0.0.0
-      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
+      # 0.0.0.0 = 局域网内设备都能访问（NAS 部署默认）；改 127.0.0.1 则只有 NAS 自己能用
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8080}:8080"
     environment:
       TZ: ${TZ:-Asia/Shanghai}        # 容器时区，影响所有时间显示与快照命名
       DATA_ROOT: /data                # 容器内数据根目录，不要改
@@ -316,7 +308,7 @@ services:
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `DATA_HOST_DIR` | `./data` | 宿主机数据目录，建议写绝对路径 |
-| `APP_BIND` | `127.0.0.1` | 监听地址。改 `0.0.0.0` 才允许局域网其他设备访问（NAS 必改） |
+| `APP_BIND` | `0.0.0.0` | 监听地址。默认对所有网卡开放，局域网设备可直接访问；改成 `127.0.0.1` 则只有 NAS 自己能用 |
 | `APP_PORT` | `8080` | 宿主机映射端口 |
 | `APP_PASSWORD` | 空 | 单一口令。留空即关闭鉴权，只适合纯内网 |
 | `TZ` | `Asia/Shanghai` | 容器时区 |
@@ -371,7 +363,7 @@ docker compose up -d --build
 |---|---|---|
 | 容器一直 `Restarting`，日志报 `unable to open database file` / `Permission denied` | 数据目录属主不是 uid 1000 | `sudo chown -R 1000:1000 <DATA_HOST_DIR>`，再 `docker compose restart` |
 | 容器 `Restarting`，日志报 `port is already allocated` | 8080 被别的程序占用 | 改 `.env` 里的 `APP_PORT`，重新 `up -d` |
-| 宿主机能开、手机打不开 | `APP_BIND=127.0.0.1` | 改 `0.0.0.0`，并确认防火墙放行该端口 |
+| 在 NAS 上能打开、手机打不开 | `APP_BIND` 被改成了 `127.0.0.1` | 改回 `0.0.0.0`，并确认 NAS 防火墙放行该端口 |
 | 页面能开，但所有操作都提示 `40101` | 服务端设了 `APP_PASSWORD`，当前浏览器还没填 | 「设置 → 安全」填一次并保存 |
 | `/healthz` 返回 503 | 数据库缺失，或 `integrity_check` 没过 | 看 `docker compose logs app`；必要时从 `backups/db/daily/` 取快照恢复 |
 | 记录时间差 8 小时 | 容器时区没生效 | `.env` 设 `TZ=Asia/Shanghai`，重建容器 |

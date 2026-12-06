@@ -1,7 +1,7 @@
-# 孩子成长记录 · 容器编排
+# 孩子成长记录 · 容器编排（面向 NAS 部署）
 #
 # 用法：
-#   cp .env.example .env        # 至少改 DATA_HOST_DIR 与 APP_BIND
+#   cp .env.example .env        # 至少改 DATA_HOST_DIR 为 NAS 上的绝对路径
 #   docker compose up -d --build
 #
 # 两条硬规则：
@@ -19,8 +19,8 @@ services:
     restart: unless-stopped         # 开机自启；手动 stop 之后不再拉起
     ports:
       # 宿主机监听地址:端口 -> 容器内固定 8080
-      # 127.0.0.1 只有本机能访问；NAS 要给局域网访问就改 0.0.0.0
-      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
+      # 0.0.0.0 = 局域网内设备都能访问（NAS 部署默认）；改 127.0.0.1 则只有 NAS 自己能用
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8080}:8080"
     environment:
       TZ: ${TZ:-Asia/Shanghai}        # 容器时区，影响所有时间显示与快照命名
       DATA_ROOT: /data                # 容器内数据根目录，不要改
