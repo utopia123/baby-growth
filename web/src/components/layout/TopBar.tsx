@@ -4,18 +4,19 @@ import { NavLink } from 'react-router-dom';
 import ChildSwitcher from './ChildSwitcher';
 
 const NAV_ITEMS = [
-  { to: '/growth', label: '成长曲线' },
-  { to: '/milestones', label: '大事记' },
-  { to: '/photos', label: '相册' },
-  { to: '/recipes', label: '食谱' },
-  { to: '/encyclopedia', label: '育儿百科' },
-  { to: '/children', label: '档案' },
+  { to: '/growth', label: '成长曲线', icon: '📈' },
+  { to: '/milestones', label: '大事记', icon: '🎈' },
+  { to: '/photos', label: '相册', icon: '📷' },
+  { to: '/recipes', label: '食谱', icon: '🍲' },
+  { to: '/encyclopedia', label: '育儿百科', icon: '📖' },
+  { to: '/children', label: '档案', icon: '🐣' },
 ];
 
 export default function TopBar(): React.ReactElement {
   return (
     <header className="topbar">
       <NavLink className="brand" to="/growth">
+        <img className="brand-logo" src="/favicon.svg" alt="" />
         成长记录
       </NavLink>
       <ChildSwitcher />
@@ -26,7 +27,7 @@ export default function TopBar(): React.ReactElement {
             to={item.to}
             className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
           >
-            {item.label}
+            <span aria-hidden="true">{item.icon}</span> {item.label}
           </NavLink>
         ))}
       </nav>
@@ -34,7 +35,7 @@ export default function TopBar(): React.ReactElement {
         to="/settings"
         className={({ isActive }) => (isActive ? 'nav-link active settings-link' : 'nav-link settings-link')}
       >
-        ⚙ 设置
+        ⚙️ 设置
       </NavLink>
     </header>
   );

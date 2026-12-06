@@ -11,7 +11,7 @@ export default function GrowthChart(props: {
 }): React.ReactElement {
   const { data, unit } = props;
   if (data.reference.length === 0) {
-    return <EmptyState message="WHO 参考数据尚未导入，请在设置页确认初始化完成。" />;
+    return <EmptyState emoji="📊" message="WHO 参考数据尚未导入，请在设置页确认初始化完成。" />;
   }
 
   // 参考带用两条堆叠序列实现：透明下限 + 半透明 (P97-P3) 区间

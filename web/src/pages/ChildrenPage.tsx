@@ -86,7 +86,7 @@ export default function ChildrenPage(): React.ReactElement {
       {loading ? (
         <p className="hint">加载中…</p>
       ) : children.length === 0 ? (
-        <EmptyState message="还没有孩子档案，先添加一位吧。" action={
+        <EmptyState emoji="🐣" message="还没有孩子档案，先添加一位吧。" action={
           <button type="button" className="btn btn-primary" onClick={openCreate}>添加孩子</button>
         } />
       ) : (

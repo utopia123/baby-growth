@@ -126,7 +126,7 @@ export default function PhotosPage(): React.ReactElement {
       {message && <p className="hint message">{message}</p>}
       {loading && <p className="hint">加载中…</p>}
       {!loading && photos.length === 0 && (
-        <EmptyState message={view === 'trash' ? '回收站是空的。' : '还没有照片，上传第一张吧。'} />
+        <EmptyState emoji="📷" message={view === 'trash' ? '回收站是空的。' : '还没有照片，上传第一张吧。'} />
       )}
 
       <div className="photo-grid">

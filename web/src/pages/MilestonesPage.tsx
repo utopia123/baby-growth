@@ -126,7 +126,7 @@ export default function MilestonesPage(): React.ReactElement {
   };
 
   if (!childId) {
-    return <section className="page"><EmptyState message="请先在顶部添加并选择一个孩子。" /></section>;
+    return <section className="page"><EmptyState emoji="🐣" message="请先在顶部添加并选择一个孩子。" /></section>;
   }
 
   const tip = tipsState.data?.milestone;
@@ -151,7 +151,7 @@ export default function MilestonesPage(): React.ReactElement {
           {listState.loading && <p className="hint">加载中…</p>}
           {listState.error && <p className="form-error">{listState.error}</p>}
           {listState.data && listState.data.length === 0 && (
-            <EmptyState message="还没有大事记，记录第一个珍贵瞬间吧。" />
+            <EmptyState emoji="🎈" message="还没有大事记，记录第一个珍贵瞬间吧。" />
           )}
           <ol className="timeline">
             {(listState.data ?? []).map((item) => {

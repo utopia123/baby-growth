@@ -95,7 +95,7 @@ export default function EncyclopediaPage(): React.ReactElement {
           <h2>「{submitted}」的搜索结果（共 {searchState.data?.total ?? 0} 条）</h2>
           {searchState.loading && <p className="hint">搜索中…</p>}
           {searchState.data && searchState.data.hits.length === 0 && (
-            <EmptyState message="没有命中，试试更短的关键词。" />
+            <EmptyState emoji="🔍" message="没有命中，试试更短的关键词。" />
           )}
           <ul className="search-hits">
             {(searchState.data?.hits ?? []).map((hit, index) => (
@@ -137,7 +137,7 @@ export default function EncyclopediaPage(): React.ReactElement {
               <p className="muted">{SOURCE_TEXT} · 当前版本 {version}</p>
             </>
           ) : (
-            <EmptyState message="百科尚未导入。请先在「设置」页导入从资料库导出的人工 HTML 文件。" />
+            <EmptyState emoji="📚" message="百科尚未导入。请先在「设置」页导入从资料库导出的人工 HTML 文件。" />
           )}
           <Disclaimer />
         </div>

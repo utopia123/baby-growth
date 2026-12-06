@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFAF2"/><stop offset="1" stop-color="#FFF4E6"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#58C8AE" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#58C8AE" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="tip" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFDF8"/><stop offset="1" stop-color="#E2F6F0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="900" height="600" fill="url(#bg)"/>
+  <g opacity="0.5" fill="#E8D3BD">
+    <circle cx="40" cy="520" r="1.6"/><circle cx="120" cy="560" r="1.6"/><circle cx="220" cy="530" r="1.6"/>
+    <circle cx="700" cy="540" r="1.6"/><circle cx="820" cy="500" r="1.6"/><circle cx="860" cy="580" r="1.6"/>
+  </g>
+
+  <!-- 顶栏 -->
+  <rect x="0" y="0" width="900" height="58" fill="#FFFFFF" fill-opacity="0.9"/>
+  <line x1="0" y1="58" x2="900" y2="58" stroke="#F2E3D3" stroke-width="2"/>
+  <rect x="20" y="15" width="28" height="28" rx="9" fill="#5CC0A9"/>
+  <path d="M34 38 C 34 30 34 26 34 22" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M34 28 C 28 28 25 24 24 20 C 30 20 34 23 34 28 Z" fill="#fff"/>
+  <path d="M34 24 C 39 24 42 20 43 15 C 37 15 34 19 34 24 Z" fill="#FFD166"/>
+  <text x="56" y="36" font-size="17" font-weight="700" fill="#E8694A">成长记录</text>
+
+  <g font-size="13.5" font-weight="600">
+    <rect x="168" y="15" width="88" height="28" rx="14" fill="#FF8A6B"/>
+    <text x="212" y="34" text-anchor="middle" fill="#fff">📈 成长曲线</text>
+    <text x="286" y="34" fill="#8D7D6F">🎈 大事记</text>
+    <text x="356" y="34" fill="#8D7D6F">📷 相册</text>
+    <text x="418" y="34" fill="#8D7D6F">🍲 食谱</text>
+    <text x="480" y="34" fill="#8D7D6F">📖 育儿百科</text>
+    <text x="580" y="34" fill="#8D7D6F">🐣 档案</text>
+    <text x="836" y="34" fill="#8D7D6F">⚙️ 设置</text>
+  </g>
+
+  <!-- 页头 -->
+  <text x="24" y="104" font-size="24" font-weight="800" fill="#3D3229">成长曲线</text>
+  <text x="24" y="128" font-size="12.5" fill="#8D7D6F">小雨 · 11 个月 16 天 · 对照 WHO 女童标准</text>
+
+  <!-- 曲线卡 -->
+  <rect x="24" y="146" width="560" height="418" rx="20" fill="#FFFFFF" stroke="#F2E3D3" stroke-width="2"/>
+  <g font-size="13" font-weight="700">
+    <rect x="44" y="166" width="62" height="30" rx="15" fill="#FF8A6B"/>
+    <text x="75" y="186" text-anchor="middle" fill="#fff">体重</text>
+    <text x="126" y="186" fill="#8D7D6F">身长</text>
+    <text x="186" y="186" fill="#8D7D6F">头围</text>
+  </g>
+  <text x="548" y="186" text-anchor="end" font-size="11.5" fill="#8D7D6F">单位：kg</text>
+
+  <!-- 网格 -->
+  <g stroke="#F2E3D3" stroke-width="1">
+    <line x1="70" y1="220" x2="548" y2="220"/>
+    <line x1="70" y1="290" x2="548" y2="290"/>
+    <line x1="70" y1="360" x2="548" y2="360"/>
+    <line x1="70" y1="430" x2="548" y2="430"/>
+    <line x1="70" y1="500" x2="548" y2="500"/>
+  </g>
+  <g font-size="11" fill="#B7A695" text-anchor="end">
+    <text x="60" y="224">11</text><text x="60" y="294">9</text><text x="60" y="364">7</text>
+    <text x="60" y="434">5</text><text x="60" y="504">3</text>
+  </g>
+  <g font-size="11" fill="#B7A695" text-anchor="middle">
+    <text x="70" y="522">0</text><text x="156" y="522">3</text><text x="242" y="522">6</text>
+    <text x="328" y="522">9</text><text x="414" y="522">12</text><text x="500" y="522">15</text>
+  </g>
+  <text x="548" y="522" text-anchor="end" font-size="11" fill="#B7A695">月龄</text>
+
+  <!-- P3-P97 参考带 -->
+  <path d="M70 470 L156 400 L242 340 L328 300 L414 268 L500 244 L548 234
+           L548 172 L500 166 L414 176 L328 196 L242 226 L156 262 L70 300 Z"
+        fill="url(#band)"/>
+  <path d="M70 470 L156 400 L242 340 L328 300 L414 268 L500 244 L548 234"
+        fill="none" stroke="#58C8AE" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.7"/>
+  <path d="M70 300 L156 262 L242 226 L328 196 L414 176 L500 166 L548 172"
+        fill="none" stroke="#58C8AE" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.7"/>
+  <path d="M70 388 L156 330 L242 284 L328 250 L414 224 L500 204 L548 196"
+        fill="none" stroke="#9FD9CC" stroke-width="2"/>
+
+  <!-- 实测曲线 -->
+  <path d="M70 466 L118 414 L166 369 L214 334 L262 307 L310 286 L358 269
+           L406 255 L454 241 L502 227 L548 216"
+        fill="none" stroke="#FF8A6B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#FF8A6B" stroke="#fff" stroke-width="2.5">
+    <circle cx="70" cy="466" r="5"/><circle cx="118" cy="414" r="5"/><circle cx="166" cy="369" r="5"/>
+    <circle cx="214" cy="334" r="5"/><circle cx="262" cy="307" r="5"/><circle cx="310" cy="286" r="5"/>
+    <circle cx="358" cy="269" r="5"/><circle cx="406" cy="255" r="5"/><circle cx="454" cy="241" r="5"/>
+    <circle cx="502" cy="227" r="5"/><circle cx="548" cy="216" r="6"/>
+  </g>
+
+  <g font-size="11" fill="#8D7D6F">
+    <rect x="66" y="536" width="12" height="3" rx="1.5" fill="#FF8A6B"/>
+    <text x="86" y="542">实测</text>
+    <rect x="130" y="536" width="12" height="3" rx="1.5" fill="#9FD9CC"/>
+    <text x="150" y="542">P50</text>
+    <rect x="196" y="536" width="12" height="3" rx="1.5" fill="#58C8AE" opacity="0.4"/>
+    <text x="216" y="542">P3 – P97</text>
+  </g>
+
+  <!-- 侧栏提示卡 -->
+  <rect x="608" y="146" width="268" height="180" rx="20" fill="url(#tip)" stroke="#CDEADE" stroke-width="2"/>
+  <text x="630" y="182" font-size="15" font-weight="700" fill="#1F7A66">💡 这个月要注意</text>
+  <text x="630" y="210" font-size="12.5" fill="#4B6157">体重已到 P50 上方，属于正常范围。</text>
+  <text x="630" y="232" font-size="12.5" fill="#4B6157">可以开始尝试手指食物，注意切成</text>
+  <text x="630" y="254" font-size="12.5" fill="#4B6157">小条，全程有人看护。</text>
+  <text x="630" y="296" font-size="12.5" font-weight="700" fill="#E8694A">查看「辅食添加」章节 →</text>
+
+  <!-- 侧栏最近记录 -->
+  <rect x="608" y="342" width="268" height="222" rx="20" fill="#FFFFFF" stroke="#F2E3D3" stroke-width="2"/>
+  <text x="630" y="376" font-size="15" font-weight="700" fill="#3D3229">最近记录</text>
+  <g font-size="12.5">
+    <line x1="630" y1="392" x2="854" y2="392" stroke="#F2E3D3" stroke-width="1.5"/>
+    <text x="630" y="416" fill="#8D7D6F">11-20</text><text x="854" y="416" text-anchor="end" fill="#3D3229">9.65 kg · 74.0 cm</text>
+    <line x1="630" y1="430" x2="854" y2="430" stroke="#F2E3D3" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <text x="630" y="454" fill="#8D7D6F">10-20</text><text x="854" y="454" text-anchor="end" fill="#3D3229">9.40 kg · 73.0 cm</text>
+    <line x1="630" y1="468" x2="854" y2="468" stroke="#F2E3D3" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <text x="630" y="492" fill="#8D7D6F">09-20</text><text x="854" y="492" text-anchor="end" fill="#3D3229">9.10 kg · 72.0 cm</text>
+  </g>
+  <rect x="630" y="512" width="112" height="32" rx="16" fill="#FF8A6B"/>
+  <text x="686" y="533" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">＋ 新增记录</text>
+</svg>

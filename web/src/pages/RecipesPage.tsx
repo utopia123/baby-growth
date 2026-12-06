@@ -141,7 +141,7 @@ export default function RecipesPage(): React.ReactElement {
         <div className="card recipe-list">
           <h2>食谱列表</h2>
           {listState.loading && <p className="hint">加载中…</p>}
-          {listState.data && listState.data.length === 0 && <EmptyState message="没有符合条件的食谱。" />}
+          {listState.data && listState.data.length === 0 && <EmptyState emoji="🍲" message="没有符合条件的食谱。" />}
           <ul className="link-list">
             {(listState.data ?? []).map((recipe) => (
               <li key={recipe.id} className={selectedId === recipe.id ? 'active' : ''}>

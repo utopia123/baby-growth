@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFAF2"/><stop offset="1" stop-color="#FFF4E6"/>
+    </linearGradient>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD6BA"/><stop offset="1" stop-color="#FFF1E4"/></linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C6ECE2"/><stop offset="1" stop-color="#F3FFFB"/></linearGradient>
+    <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE9B2"/><stop offset="1" stop-color="#FFFBEC"/></linearGradient>
+    <linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#CEE0FF"/><stop offset="1" stop-color="#F3F8FF"/></linearGradient>
+    <linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFCDD2"/><stop offset="1" stop-color="#FFF3F4"/></linearGradient>
+    <linearGradient id="g6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E2D6FF"/><stop offset="1" stop-color="#F8F5FF"/></linearGradient>
+  </defs>
+
+  <rect width="900" height="600" fill="url(#bg3)"/>
+
+  <!-- 顶栏 -->
+  <rect x="0" y="0" width="900" height="58" fill="#FFFFFF" fill-opacity="0.9"/>
+  <line x1="0" y1="58" x2="900" y2="58" stroke="#F2E3D3" stroke-width="2"/>
+  <rect x="20" y="15" width="28" height="28" rx="9" fill="#5CC0A9"/>
+  <path d="M34 38 C 34 30 34 26 34 22" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M34 28 C 28 28 25 24 24 20 C 30 20 34 23 34 28 Z" fill="#fff"/>
+  <path d="M34 24 C 39 24 42 20 43 15 C 37 15 34 19 34 24 Z" fill="#FFD166"/>
+  <text x="56" y="36" font-size="17" font-weight="700" fill="#E8694A">成长记录</text>
+
+  <g font-size="13.5" font-weight="600">
+    <text x="168" y="34" fill="#8D7D6F">📈 成长曲线</text>
+    <text x="272" y="34" fill="#8D7D6F">🎈 大事记</text>
+    <rect x="342" y="15" width="70" height="28" rx="14" fill="#FF8A6B"/>
+    <text x="377" y="34" text-anchor="middle" fill="#fff">📷 相册</text>
+    <text x="432" y="34" fill="#8D7D6F">🍲 食谱</text>
+    <text x="494" y="34" fill="#8D7D6F">📖 育儿百科</text>
+    <text x="594" y="34" fill="#8D7D6F">🐣 档案</text>
+    <text x="836" y="34" fill="#8D7D6F">⚙️ 设置</text>
+  </g>
+
+  <text x="24" y="104" font-size="24" font-weight="800" fill="#3D3229">相册</text>
+  <text x="24" y="128" font-size="12.5" fill="#8D7D6F">小雨 · 共 24 张 · 上传自动去重、剥掉 GPS 定位</text>
+
+  <rect x="700" y="86" width="176" height="38" rx="19" fill="#FF8A6B"/>
+  <text x="788" y="110" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff">⬆ 上传照片</text>
+
+  <g stroke="#F2E3D3" stroke-width="2">
+    <!-- 第一排 -->
+    <rect x="24" y="150" width="200" height="200" rx="16" fill="url(#g1)"/>
+    <rect x="240" y="150" width="200" height="200" rx="16" fill="url(#g2)"/>
+    <rect x="456" y="150" width="200" height="200" rx="16" fill="url(#g3)"/>
+    <rect x="672" y="150" width="204" height="200" rx="16" fill="url(#g4)"/>
+    <!-- 第二排 -->
+    <rect x="24" y="366" width="200" height="200" rx="16" fill="url(#g5)"/>
+    <rect x="240" y="366" width="200" height="200" rx="16" fill="url(#g6)"/>
+    <rect x="456" y="366" width="200" height="200" rx="16" fill="url(#g1)"/>
+    <rect x="672" y="366" width="204" height="200" rx="16" fill="url(#g2)"/>
+  </g>
+
+  <g fill="#FFFFFF" fill-opacity="0.72">
+    <circle cx="124" cy="240" r="42"/>
+    <circle cx="340" cy="250" r="38"/>
+    <circle cx="556" cy="232" r="46"/>
+    <circle cx="774" cy="248" r="40"/>
+    <circle cx="124" cy="456" r="40"/>
+    <circle cx="340" cy="468" r="46"/>
+    <circle cx="556" cy="452" r="38"/>
+    <circle cx="774" cy="466" r="44"/>
+  </g>
+
+  <!-- 日期条 -->
+  <g>
+    <rect x="24" y="318" width="200" height="24" rx="0" fill="#3D3229" fill-opacity="0.45"/>
+    <text x="124" y="335" text-anchor="middle" font-size="11" fill="#fff">2026-11-18</text>
+    <rect x="240" y="318" width="200" height="24" fill="#3D3229" fill-opacity="0.45"/>
+    <text x="340" y="335" text-anchor="middle" font-size="11" fill="#fff">2026-11-02</text>
+    <rect x="456" y="318" width="200" height="24" fill="#3D3229" fill-opacity="0.45"/>
+    <text x="556" y="335" text-anchor="middle" font-size="11" fill="#fff">2026-10-21</text>
+    <rect x="672" y="318" width="204" height="24" fill="#3D3229" fill-opacity="0.45"/>
+    <text x="774" y="335" text-anchor="middle" font-size="11" fill="#fff">2026-10-01</text>
+
+    <rect x="24" y="534" width="200" height="24" fill="#3D3229" fill-opacity="0.45"/>
+    <text x="124" y="551" text-anchor="middle" font-size="11" fill="#fff">2026-09-15</text>
+    <rect x="240" y="534" width="200" height="24" fill="#3D3229" fill-opacity="0.45"/>
+    <text x="340" y="551" text-anchor="middle" font-size="11" fill="#fff">2026-08-30</text>
+    <rect x="456" y="534" width="200" height="24" fill="#3D3229" fill-opacity="0.45"/>
+    <text x="556" y="551" text-anchor="middle" font-size="11" fill="#fff">2026-08-12</text>
+    <rect x="672" y="534" width="204" height="24" fill="#3D3229" fill-opacity="0.45"/>
+    <text x="774" y="551" text-anchor="middle" font-size="11" fill="#fff">2026-07-28</text>
+  </g>
+
+  <!-- 选中态 -->
+  <rect x="672" y="366" width="204" height="200" rx="16" fill="none" stroke="#FF8A6B" stroke-width="3"/>
+  <rect x="840" y="380" width="22" height="22" rx="7" fill="#FF8A6B"/>
+  <path d="M846 391 L851 396 L858 386" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -97,7 +97,7 @@ export default function GrowthPage(): React.ReactElement {
   if (!childId) {
     return (
       <section className="page">
-        <EmptyState message="请先在顶部添加并选择一个孩子。" />
+        <EmptyState emoji="🐣" message="请先在顶部添加并选择一个孩子。" />
       </section>
     );
   }
@@ -153,7 +153,7 @@ export default function GrowthPage(): React.ReactElement {
         <h2>记录列表</h2>
         {recordsState.loading && <p className="hint">加载中…</p>}
         {recordsState.data && recordsState.data.length === 0 && (
-          <EmptyState message="还没有生长记录，点「新增记录」开始吧。" />
+          <EmptyState emoji="📈" message="还没有生长记录，点「新增记录」开始吧。" />
         )}
         {recordsState.data && recordsState.data.length > 0 && (
           <div className="table-scroll">

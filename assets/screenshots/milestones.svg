@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFAF2"/><stop offset="1" stop-color="#FFF4E6"/>
+    </linearGradient>
+    <linearGradient id="ph1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD6BA"/><stop offset="1" stop-color="#FFF6E9"/>
+    </linearGradient>
+    <linearGradient id="ph2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C6ECE2"/><stop offset="1" stop-color="#F5FFFC"/>
+    </linearGradient>
+    <linearGradient id="ph3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE9B2"/><stop offset="1" stop-color="#FFFAE8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="900" height="600" fill="url(#bg2)"/>
+
+  <!-- 顶栏 -->
+  <rect x="0" y="0" width="900" height="58" fill="#FFFFFF" fill-opacity="0.9"/>
+  <line x1="0" y1="58" x2="900" y2="58" stroke="#F2E3D3" stroke-width="2"/>
+  <rect x="20" y="15" width="28" height="28" rx="9" fill="#5CC0A9"/>
+  <path d="M34 38 C 34 30 34 26 34 22" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M34 28 C 28 28 25 24 24 20 C 30 20 34 23 34 28 Z" fill="#fff"/>
+  <path d="M34 24 C 39 24 42 20 43 15 C 37 15 34 19 34 24 Z" fill="#FFD166"/>
+  <text x="56" y="36" font-size="17" font-weight="700" fill="#E8694A">成长记录</text>
+
+  <g font-size="13.5" font-weight="600">
+    <text x="168" y="34" fill="#8D7D6F">📈 成长曲线</text>
+    <rect x="272" y="15" width="82" height="28" rx="14" fill="#FF8A6B"/>
+    <text x="313" y="34" text-anchor="middle" fill="#fff">🎈 大事记</text>
+    <text x="376" y="34" fill="#8D7D6F">📷 相册</text>
+    <text x="438" y="34" fill="#8D7D6F">🍲 食谱</text>
+    <text x="500" y="34" fill="#8D7D6F">📖 育儿百科</text>
+    <text x="600" y="34" fill="#8D7D6F">🐣 档案</text>
+    <text x="836" y="34" fill="#8D7D6F">⚙️ 设置</text>
+  </g>
+
+  <text x="24" y="104" font-size="24" font-weight="800" fill="#3D3229">大事记</text>
+  <text x="24" y="128" font-size="12.5" fill="#8D7D6F">小雨 · 共 7 条 · 记录每一个第一次</text>
+
+  <rect x="732" y="86" width="144" height="38" rx="19" fill="#FF8A6B"/>
+  <text x="804" y="110" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff">＋ 记录一件事</text>
+
+  <!-- 时间线卡 -->
+  <rect x="24" y="146" width="852" height="430" rx="20" fill="#FFFFFF" stroke="#F2E3D3" stroke-width="2"/>
+
+  <line x1="72" y1="186" x2="72" y2="546" stroke="#F3E2D0" stroke-width="3"/>
+
+  <!-- 条目 1 -->
+  <circle cx="72" cy="200" r="8" fill="#FF8A6B" stroke="#fff" stroke-width="3"/>
+  <text x="100" y="196" font-size="12.5" font-weight="700" fill="#E8694A">2026-11-18</text>
+  <text x="100" y="220" font-size="15" font-weight="700" fill="#3D3229">第一次叫妈妈</text>
+  <rect x="196" y="204" width="52" height="20" rx="10" fill="#FFF3D1"/>
+  <text x="222" y="218" text-anchor="middle" font-size="11" font-weight="700" fill="#C07A12">第一次</text>
+  <text x="100" y="244" font-size="12.5" fill="#6B5C50">清楚地喊了一声「妈妈」，当场录了音。</text>
+  <rect x="760" y="182" width="72" height="72" rx="14" fill="url(#ph1)" stroke="#F2E3D3" stroke-width="2"/>
+  <circle cx="796" cy="218" r="18" fill="#FFFFFF" fill-opacity="0.75"/>
+
+  <!-- 条目 2 -->
+  <circle cx="72" cy="300" r="8" fill="#58C8AE" stroke="#fff" stroke-width="3"/>
+  <text x="100" y="296" font-size="12.5" font-weight="700" fill="#2E9B85">2026-10-01</text>
+  <text x="100" y="320" font-size="15" font-weight="700" fill="#3D3229">第一个国庆</text>
+  <rect x="212" y="304" width="52" height="20" rx="10" fill="#E2F6F0"/>
+  <text x="238" y="318" text-anchor="middle" font-size="11" font-weight="700" fill="#21836C">节日</text>
+  <text x="100" y="344" font-size="12.5" fill="#6B5C50">回咸宁看爷爷奶奶，全程被抱着不撒手。</text>
+  <rect x="760" y="282" width="72" height="72" rx="14" fill="url(#ph2)" stroke="#F2E3D3" stroke-width="2"/>
+  <circle cx="796" cy="318" r="18" fill="#FFFFFF" fill-opacity="0.75"/>
+
+  <!-- 条目 3 -->
+  <circle cx="72" cy="400" r="8" fill="#FFC94D" stroke="#fff" stroke-width="3"/>
+  <text x="100" y="396" font-size="12.5" font-weight="700" fill="#B98700">2026-08-03</text>
+  <text x="100" y="420" font-size="15" font-weight="700" fill="#3D3229">会坐了</text>
+  <rect x="176" y="404" width="52" height="20" rx="10" fill="#E2F6F0"/>
+  <text x="202" y="418" text-anchor="middle" font-size="11" font-weight="700" fill="#21836C">成长</text>
+  <text x="100" y="444" font-size="12.5" fill="#6B5C50">能独立坐十几秒，扶着沙发更稳。</text>
+  <rect x="760" y="382" width="72" height="72" rx="14" fill="url(#ph3)" stroke="#F2E3D3" stroke-width="2"/>
+  <circle cx="796" cy="418" r="18" fill="#FFFFFF" fill-opacity="0.75"/>
+
+  <!-- 条目 4 -->
+  <circle cx="72" cy="500" r="8" fill="#FF8A6B" stroke="#fff" stroke-width="3"/>
+  <text x="100" y="496" font-size="12.5" font-weight="700" fill="#E8694A">2026-06-15</text>
+  <text x="100" y="520" font-size="15" font-weight="700" fill="#3D3229">第一口辅食</text>
+  <rect x="196" y="504" width="52" height="20" rx="10" fill="#FFF3D1"/>
+  <text x="222" y="518" text-anchor="middle" font-size="11" font-weight="700" fill="#C07A12">第一次</text>
+  <text x="100" y="544" font-size="12.5" fill="#6B5C50">高铁米粉，吃了三勺，大部分糊在围嘴上。</text>
+</svg>
