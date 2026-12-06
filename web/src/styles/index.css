@@ -75,7 +75,7 @@ a:hover { text-decoration: underline; }
 }
 .brand:hover { text-decoration: none; }
 .brand-logo { width: 28px; height: 28px; border-radius: 8px; display: block; }
-.main-nav { display: flex; gap: 4px; flex: 1 1 420px; flex-wrap: wrap; min-width: 0; }
+.main-nav { display: flex; gap: 4px; flex: 1 1 420px; flex-wrap: wrap; min-width: 0; order: 2; }
 .nav-link {
   padding: 7px 13px; border-radius: var(--radius-pill); color: var(--muted);
   white-space: nowrap; font-weight: 600; transition: background 0.15s, color 0.15s, transform 0.1s;
@@ -83,7 +83,7 @@ a:hover { text-decoration: underline; }
 .nav-link:hover { background: var(--surface-soft); color: var(--text); text-decoration: none; }
 .nav-link.active { background: var(--primary); color: #fff; box-shadow: 0 3px 0 var(--primary-dark); }
 .nav-link.active:hover { transform: translateY(1px); box-shadow: 0 2px 0 var(--primary-dark); }
-.settings-link { margin-left: auto; }
+.settings-link { order: 4; }
 
 /* 顶栏控件统一：同一高度、同一胶囊形状 */
 .topbar .child-switcher select,
@@ -99,7 +99,7 @@ a:hover { text-decoration: underline; }
 .topbar .child-switcher .btn { padding: 0 14px; box-shadow: 0 2px 0 var(--border-strong); }
 .topbar .nav-link { padding: 0 13px; }
 .topbar .nav-link.active { box-shadow: 0 2px 0 var(--primary-dark); }
-.child-switcher { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.child-switcher { display: flex; align-items: center; gap: 6px; flex-shrink: 0; order: 3; margin-left: auto; }
 .child-switcher select { width: auto; max-width: 150px; }
 .child-switcher .btn { flex-shrink: 0; }
 .main-content { flex: 1; padding: 22px; max-width: 1280px; width: 100%; margin: 0 auto; }
@@ -373,13 +373,14 @@ legend { padding: 0 8px; color: var(--muted); font-weight: 700; font-size: 13px;
   .two-column, .encyc-layout { grid-template-columns: 1fr; }
   .topbar { gap: 8px 10px; padding: 10px 14px; }
   .main-nav {
-    order: 3; flex: 1 1 100%; width: 100%;
+    order: 4; flex: 1 1 100%; width: 100%;
     flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px;
     scrollbar-width: none;
   }
   .main-nav::-webkit-scrollbar { display: none; }
   .nav-link { flex: 0 0 auto; }
-  .settings-link { margin-left: auto; order: 2; }
+  .settings-link { order: 3; }
+  .child-switcher { order: 2; margin-left: auto; }
   .main-content { padding: 16px; }
   h1 { font-size: 21px; }
 }
