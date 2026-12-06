@@ -47,12 +47,12 @@ sudo mkdir -p /volume1/docker/baby-growth/data
 sudo chown -R 1000:1000 /volume1/docker/baby-growth/data
 ```
 
-**2. 放一份 compose**（通用版，任何支持 Docker 的 NAS 都能用）
+**2. 放一份 compose**（镜像已发布，**不用下载源码、不用构建**）
 
 ```yaml
 services:
   app:
-    build: .
+    image: ghcr.io/utopia123/baby-growth:latest
     restart: unless-stopped
     ports:
       - "8080:8080"
@@ -60,7 +60,7 @@ services:
       - "${DATA_HOST_DIR:-./data}:/data"
 ```
 
-同时在同目录写一个 `.env`，把数据目录指向 NAS 上的绝对路径：
+同目录再写一个 `.env`，把数据目录指向 NAS 上的绝对路径：
 
 ```dotenv
 DATA_HOST_DIR=/volume1/docker/baby-growth/data
@@ -69,12 +69,10 @@ DATA_HOST_DIR=/volume1/docker/baby-growth/data
 **3. 起服务**
 
 ```bash
-git clone https://github.com/utopia123/baby-growth.git
-cd baby-growth
-docker compose up -d --build
+docker compose up -d
 ```
 
-首次构建要装 npm 与 pip 依赖，**3–8 分钟属正常**。完成后用手机或电脑打开：
+镜像约 300 MB，首次拉取 1–3 分钟。完成后用手机或电脑打开：
 
 ```
 http://<NAS 的 IP>:8080
@@ -90,8 +88,7 @@ http://<NAS 的 IP>:8080
 ```yaml
 services:
   app:
-    build: .
-    image: baby-growth:local
+    image: ghcr.io/utopia123/baby-growth:latest
     container_name: baby-growth-app
     restart: unless-stopped
     ports:
@@ -103,15 +100,14 @@ services:
     volumes:
       - "${DATA_HOST_DIR:-./data}:/data"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).read()"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/healthz', timeout=3).read()"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
 
   backup:
-    build: .
-    image: baby-growth:local
+    image: ghcr.io/utopia123/baby-growth:latest
     container_name: baby-growth-backup
     restart: unless-stopped
     command: ["python", "-m", "app.scripts.backup_daemon"]
@@ -127,6 +123,8 @@ services:
 
 `backup` 容器只在 `BACKUP_CRON_ENABLED=true` 时才有意义；默认 `false` 时它只是驻留，不备份任何东西——日常手动备份在界面里点「立即创建快照」就够。
 
+想改代码自己构建：`git clone` 后把两处 `image:` 换成 `build: .`，再 `docker compose up -d --build`。
+
 </details>
 
 ## ⚙️ 配置项
@@ -136,7 +134,7 @@ services:
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `DATA_HOST_DIR` | `./data` | NAS 上的数据目录，**必须是绝对路径** |
-| `APP_BIND` | `0.0.0.0` | 监听地址。默认局域网可访问；改 `127.0.0.1` 只有 NAS 自己能开 |
+| `APP_BIND` | `0.0.0.0` | 监听地址。默认局域网可访问；改 `localhost` 只有 NAS 自己能开 |
 | `APP_PORT` | `8080` | 宿主机端口，被占用就换一个 |
 | `APP_PASSWORD` | 空 | 单一口令。留空 = 关闭鉴权，同网段任何设备都能读写 |
 | `TZ` | `Asia/Shanghai` | 时区，影响所有时间显示 |
@@ -197,7 +195,7 @@ docker compose up -d --build
 |---|---|---|
 | 容器反复重启，日志报 `Permission denied` | 数据目录属主不是 uid 1000 | `sudo chown -R 1000:1000 <DATA_HOST_DIR>` 后 `docker compose restart` |
 | 容器 `Restarting`，报 `port is already allocated` | 8080 被别的程序占了 | 改 `.env` 的 `APP_PORT` |
-| 在 NAS 上能开、手机打不开 | `APP_BIND` 被改成了 `127.0.0.1` | 改回 `0.0.0.0`，确认防火墙放行 |
+| 在 NAS 上能开、手机打不开 | `APP_BIND` 被改成了 `localhost` | 改回 `0.0.0.0`，确认防火墙放行 |
 | 页面能开，操作都提示 `40101` | 设了口令，浏览器还没填 | 「设置 → 安全」填一次 |
 | `/healthz` 返回 503 | 数据库缺失或完整性检查没过 | 看 `docker compose logs app`，必要时从 `backups/` 恢复 |
 | 时间差 8 小时 | 容器时区没生效 | `.env` 设 `TZ=Asia/Shanghai` |
@@ -241,7 +239,7 @@ data/          运行时目录模板（真实数据在 DATA_HOST_DIR）
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
 cd web && npm install && npm run build && cd ..
-DATA_ROOT=./data uvicorn app.main:app --host 127.0.0.1 --port 8080
+DATA_ROOT=./data uvicorn app.main:app --host localhost --port 8080
 python -m pytest tests/ -q
 ```
 
@@ -254,7 +252,7 @@ python -m pytest tests/ -q
 - 定时快照、失败告警、数据导出向导目前只有骨架，未实现完整业务逻辑。
 - WHO 参考数据是权威近似值（150 行），可替换 `seeds/who/who_reference.csv` 后重新导入。
 - 两字关键词（如「辅食」）走 LIKE 兜底——FTS5 trigram 只索引 3 字符以上片段；检索仍完全离线。
-- 镜像构建尚未接入 CI，首次 `docker compose up --build` 请留意构建日志。
+- 镜像由 GitHub Actions 自动构建（amd64 + arm64），`main` 为 `latest`，tag 为版本号。
 
 ## 🤖 关于本项目
 
