@@ -132,16 +132,20 @@ def test_rollback_without_previous_version_returns_40401(client):
 
 
 def test_failed_smoke_test_rolls_back_to_previous(client, monkeypatch):
-    """异常路径：冒烟「辅食→ch05」失败时回滚上一版本并保留旧索引。"""
+    """异常路径：切不出章节时导入失败，回滚到上一版本并保留旧索引。"""
     _FakeDateTime._counter = 0
     monkeypatch.setattr("app.scripts.import_encyclopedia.datetime", _FakeDateTime)
     good = _import(client, _build_html("育儿百科 正常版")).json()["data"]
     assert good["smoke_test"] == "ok"
 
-    bad = _import(client, _build_html("育儿百科 缺章节版", include_food=False), "bad.html")
+    broken = "<html><body><p>这份文件没有任何 h2 分章，无法切块。</p></body></html>"
+    bad = client.post(
+        "/api/encyclopedia/import",
+        files={"file": ("broken.html", broken.encode("utf-8"), "text/html")},
+    )
     assert bad.status_code == 500, bad.text
     assert bad.json()["code"] == 50001
-    assert "冒烟验证失败" in bad.json()["message"]
+    assert "切出任何章节" in bad.json()["message"]
 
     current = client.get("/api/encyclopedia/version").json()["data"]["version"]
     assert current == good["version"]
@@ -150,8 +154,42 @@ def test_failed_smoke_test_rolls_back_to_previous(client, monkeypatch):
     assert any(hit["chapter"] == "ch05" for hit in hits)
 
 
+def test_import_accepts_book_without_food_chapter(client):
+    """换一本书（章节 id 不同、没有「辅食」）也该能导入成功。"""
+    html = (
+        "<html><body><h1>另一本育儿书</h1>"
+        + "".join(
+            f"<h2 id='sec{i:02d}'>第{i}节 睡眠</h2><p>第 {i} 节讲的是婴儿睡眠节律与夜醒处理。</p>"
+            for i in range(1, 6)
+        )
+        + "</body></html>"
+    )
+    response = client.post(
+        "/api/encyclopedia/import",
+        files={"file": ("other.html", html.encode("utf-8"), "text/html")},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["smoke_test"] == "ok"
+
+
 def test_missing_html_returns_40401(client):
     """异常路径：导入不存在的 HTML 文件返回 40401。"""
     response = client.post("/api/encyclopedia/import", json={"html_path": "不存在.html"})
     assert response.status_code == 404
     assert response.json()["code"] == 40401
+
+
+def test_import_book_with_chapters_but_no_food(client):
+    """复现用户遇到的场景：章节齐全、但正文里没有「辅食」。
+
+    旧实现的冒烟验证写死「辅食必须命中 ch05」，这类书会被直接判失败回滚。
+    """
+    html = _build_html("没有辅食章节的百科", include_food=False)
+    response = client.post(
+        "/api/encyclopedia/import",
+        files={"file": ("nofood.html", html.encode("utf-8"), "text/html")},
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["smoke_test"] == "ok"
+    assert data["chapter_count"] >= 16  # 16 章 + 术语/决策/速查附录

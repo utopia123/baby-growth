@@ -44,6 +44,13 @@ _CHAPTER_RE = re.compile(
     r"<h[12][^>]*\bid=['\"](ch\d{2}|glossary|decisions|quickref)['\"][^>]*>(.*?)</h[12]>",
     re.IGNORECASE | re.DOTALL,
 )
+# 通用章节：任何带 id 的 h1/h2。给「不是按 chNN 命名」的普通书用。
+_GENERIC_CHAPTER_RE = re.compile(
+    r"<h[12][^>]*\bid=['\"]([^'\"]+)['\"][^>]*>(.*?)</h[12]>",
+    re.IGNORECASE | re.DOTALL,
+)
+# 最后一层兜底：连 id 都没有的 h2，按出现顺序编号
+_PLAIN_HEADING_RE = re.compile(r"<h2[^>]*>(.*?)</h2>", re.IGNORECASE | re.DOTALL)
 _ANCHOR_RE = re.compile(r"\bid=['\"]([^'\"]+)['\"]", re.IGNORECASE)
 _SUBSECTION_RE = re.compile(
     r"<([a-zA-Z][\w-]*)[^>]*\bid=['\"]([^'\"]+)['\"][^>]*>", re.IGNORECASE
@@ -80,10 +87,43 @@ def _split_long(text: str, max_len: int = 500) -> list[str]:
     return chunks
 
 
+class _Span:
+    """把一次正则匹配包装成章节对象（供后续按 start/end 切段）。"""
+
+    def __init__(self, chapter: str, title: str, start: int, end: int, content_end: int) -> None:
+        self._chapter = chapter
+        self._title = title
+        self._start = start
+        self._end = end
+        self._content_end = content_end
+
+    def group(self, index: int) -> str:
+        return self._chapter if index == 1 else self._title
+
+    def start(self) -> int:
+        return self._start
+
+    def end(self) -> int:
+        return self._content_end
+
+
 def parse_chunks(document: str) -> tuple[list[dict[str, str]], int, list[str]]:
-    """切分为 ``(chapter, anchor, title, content)`` 块，返回（块列表, 章数, 锚点列表）。"""
+    """切分为 ``(chapter, anchor, title, content)`` 块，返回（块列表, 章数, 锚点列表）。
+
+    优先按 ``chNN / glossary / decisions / quickref`` 这些约定锚点切（配套那本百科
+    的深链要能对上）；切不出来时退化为「任何带 id 的 h1/h2」，再不行就按顺序给
+    无 id 的 h2 编号——否则换一本书就永远导不进来。
+    """
     anchors = _ANCHOR_RE.findall(document)
-    chapters = list(_CHAPTER_RE.finditer(document))
+    chapters: list = list(_CHAPTER_RE.finditer(document))
+    if not chapters:
+        chapters = list(_GENERIC_CHAPTER_RE.finditer(document))
+    if not chapters:
+        plain = list(_PLAIN_HEADING_RE.finditer(document))
+        chapters = [
+            _Span(f"sec{index:02d}", _strip_tags(match.group(1)), match.start(), match.end(), match.end())
+            for index, match in enumerate(plain, start=1)
+        ]
     if not chapters:
         # 兜底：HTML 结构不规范时按 chNN 锚点出现位置粗略切章
         # 标题优先取锚点后最近的标题标签文本，避免把后续章节内容混进标题
@@ -189,6 +229,42 @@ def _rebuild_fts(conn: sqlite3.Connection, document: str) -> None:
 MAX_IMPORT_BYTES = 20 * 1024 * 1024
 
 
+
+def _pick_probe(document: str) -> str:
+    """从正文里取一个 3~8 字的中文片段，作为检索探针。
+
+    原来的冒烟验证写死了「辅食」必须命中 ch05——那只对某一本书成立。
+    换一本百科（章节 id 不同、内容不同）就会被误判成导入失败。
+    """
+    text = re.sub(r"<[^>]+>", " ", document)
+    match = re.search(r"[\u4e00-\u9fa5]{3,8}", text)
+    return match.group(0) if match else ""
+
+
+def _smoke_check(repo: "EncyclopediaRepo", document: str, chapter_count: int) -> tuple[bool, str]:
+    """导入后的自检：切出章节、索引非空、探针能搜到。
+
+    探针必须取自**已进入索引的正文**，否则像「育儿百科」这种只出现在 <title>/
+    <h1> 里的词根本不在索引中，会把正常导入判成失败。
+    """
+    if chapter_count <= 0:
+        return False, "没有切出任何章节，请确认 HTML 用 <h2> 分章"
+    if repo.fts_count() <= 0:
+        return False, "全文索引为空，可能是正文没有可索引文本"
+
+    sample = repo.conn.execute(
+        f"SELECT content FROM {repo.FTS_TABLE} WHERE content <> '' LIMIT 1"
+    ).fetchone()
+    probe = _pick_probe(str(sample[0])) if sample else ""
+    if not probe:
+        return True, ""
+
+    _hits, total = repo.search(probe, limit=1)
+    if total <= 0:
+        return False, f"检索「{probe}」没有命中任何内容"
+    return True, probe
+
+
 def import_encyclopedia(
     conn: sqlite3.Connection,
     html_path: str | Path,
@@ -242,7 +318,7 @@ def import_encyclopedia(
                 existing.get("imported_at") or now_datetime_str(),
             )
         )
-        smoke = "ok" if repo.match_chapter("辅食", "ch05") else "degraded"
+        smoke = "ok" if repo.fts_count() > 0 else "degraded"
         return {
             "version": existing["version"],
             "chapter_count": int(existing["chapter_count"]),
@@ -295,8 +371,9 @@ def import_encyclopedia(
         )
     )
 
-    # 冒烟验证：搜索“辅食”须命中 ch05；失败则回滚指针与索引到上一版本
-    if not repo.match_chapter("辅食", "ch05"):
+    # 冒烟验证：章节切分、索引非空、探针可检索；失败则回滚到上一版本
+    smoke_ok, smoke_detail = _smoke_check(repo, document, chapter_count)
+    if not smoke_ok:
         with write_transaction(conn):
             if previous is not None:
                 repo.set_current(int(previous["id"]))
@@ -328,7 +405,7 @@ def import_encyclopedia(
             VERSION_JSON.unlink(missing_ok=True)
         raise ApiError(
             CODE_INTERNAL,
-            "冒烟验证失败：搜索“辅食”未命中 ch05，已回滚到上一版本",
+            f"冒烟验证失败：{smoke_detail}，已回滚到上一版本",
         )
 
     return {
