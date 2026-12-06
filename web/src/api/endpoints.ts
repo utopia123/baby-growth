@@ -85,6 +85,8 @@ export const recipesApi = {
 
 export const encyclopediaApi = {
   version: () => apiGet<EncyclopediaVersion>('/encyclopedia/version'),
+  chapters: () =>
+    apiGet<Array<{ anchor: string; title: string }>>('/encyclopedia/chapters'),
   search: (q: string, limit = 20) =>
     apiGet<SearchResult>('/encyclopedia/search', { q, limit }),
   tips: () => apiGet<TipsPayload>('/encyclopedia/tips'),

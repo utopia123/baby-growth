@@ -193,3 +193,30 @@ def test_import_book_with_chapters_but_no_food(client):
     data = response.json()["data"]
     assert data["smoke_test"] == "ok"
     assert data["chapter_count"] >= 16  # 16 章 + 术语/决策/速查附录
+
+
+def test_chapters_endpoint_returns_anchor_and_title(client):
+    """章节导航要用百科自己的标题，而不是前端写死的一份。"""
+    html = (
+        "<html><body>"
+        + "".join(
+            f"<h2 id='ch{index:02d}'>第{index}章 测试标题{index}</h2><p>第 {index} 章正文。</p>"
+            for index in range(1, 4)
+        )
+        + "<h2 id='glossary'>术语表</h2><p>术语正文。</p>"
+        + "</body></html>"
+    )
+    assert client.post(
+        "/api/encyclopedia/import",
+        files={"file": ("nav.html", html.encode("utf-8"), "text/html")},
+    ).status_code == 200
+
+    chapters = client.get("/api/encyclopedia/chapters").json()["data"]
+    anchors = [item["anchor"] for item in chapters]
+    assert anchors[:3] == ["ch01", "ch02", "ch03"]
+    assert chapters[0]["title"] == "第1章 测试标题1"
+    assert any(item["anchor"] == "glossary" for item in chapters)
+
+
+def test_chapters_endpoint_empty_without_import(client):
+    assert client.get("/api/encyclopedia/chapters").json()["data"] == []

@@ -13,10 +13,15 @@ from app.repositories.encyclopedia_repo import EncyclopediaRepo
 from app.scripts.import_encyclopedia import (
     _version_payload,
     import_encyclopedia,
+    list_chapters,
     write_version_json,
 )
 from app.db.connection import write_transaction
 from app.services.recipes_service import load_tips
+
+
+# 章节导航缓存：current.html 的 mtime -> 章节列表
+_CHAPTER_CACHE: dict[str, tuple[float, list[dict[str, str]]]] = {}
 
 
 class EncyclopediaService:
@@ -63,6 +68,22 @@ class EncyclopediaService:
         return import_encyclopedia(
             self.conn, html_path, source_url, allow_outside=allow_outside
         )
+
+    def chapters(self) -> list[dict[str, str]]:
+        """当前百科的章节列表（锚点 + 中文标题），供左侧导航渲染。
+
+        直接从 current.html 现算并按时长缓存：换一本书也不用改代码。
+        """
+        if not CURRENT_HTML.exists():
+            return []
+        stamp = CURRENT_HTML.stat().st_mtime
+        cached = _CHAPTER_CACHE.get("value")
+        if cached and cached[0] == stamp:
+            return cached[1]
+        document = CURRENT_HTML.read_text(encoding="utf-8", errors="replace")
+        chapters = list_chapters(document)
+        _CHAPTER_CACHE["value"] = (stamp, chapters)
+        return chapters
 
     def rollback(self) -> dict[str, str]:
         """把 current.html 指针回退到上一版本并同步 DB 与 version.json。"""

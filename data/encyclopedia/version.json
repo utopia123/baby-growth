@@ -1,0 +1,28 @@
+{
+  "version": "v20261206_235755",
+  "source_url": "（本地导入，未提供来源 URL）",
+  "imported_at": "2026-12-06 23:57:55",
+  "sha256": "e4429bac74de42a628fa8471a3fe6803636e1ca5d432988f513801e449bdb287",
+  "chapter_count": 19,
+  "anchors": [
+    "ch01",
+    "ch02",
+    "ch03",
+    "ch04",
+    "ch05",
+    "ch06",
+    "ch07",
+    "ch08",
+    "ch09",
+    "ch10",
+    "ch11",
+    "ch12",
+    "ch13",
+    "ch14",
+    "ch15",
+    "ch16",
+    "glossary",
+    "decisions",
+    "quickref"
+  ]
+}

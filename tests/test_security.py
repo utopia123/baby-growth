@@ -115,3 +115,38 @@ def test_media_file_lives_under_photos_dir(client):
     photo = upload_photo(client, make_image_bytes(), child["id"])["photo"]
     relative = photo["thumb_url"].replace("/media/", "", 1)
     assert (PHOTOS_DIR / relative).is_file()
+
+
+def test_api_call_plants_media_cookie(client, monkeypatch):
+    """带对了口令的接口请求，应让服务端种下 HttpOnly cookie，图片自动可用。
+
+    这是给「前端是旧版本、没写 cookie」的兜底：只要能调接口，图就能显示。
+    """
+    child = create_child(client)
+    photo = upload_photo(client, make_image_bytes(), child["id"])["photo"]
+    url = photo["thumb_url"]
+
+    monkeypatch.setattr("app.api.media.APP_PASSWORD", "s3cret")
+    monkeypatch.setattr("app.main.APP_PASSWORD", "s3cret")
+
+    response = client.get("/api/children", headers={"X-App-Password": "s3cret"})
+    assert response.status_code == 200
+    cookie_header = response.headers.get("set-cookie", "")
+    assert "app_pw=" in cookie_header
+    assert "HttpOnly" in cookie_header
+
+    # 浏览器后续的 <img> 请求会带上这个 cookie
+    assert client.get(url).status_code == 200
+
+
+def test_media_accepts_url_encoded_cookie(client, monkeypatch):
+    """前端写 cookie 时会 encodeURIComponent，中文/空格口令要能对上。"""
+    child = create_child(client)
+    photo = upload_photo(client, make_image_bytes(), child["id"])["photo"]
+    password = "口令 含空格"
+    monkeypatch.setattr("app.api.media.APP_PASSWORD", password)
+
+    from urllib.parse import quote
+
+    client.cookies.set("app_pw", quote(password))
+    assert client.get(photo["thumb_url"]).status_code == 200

@@ -9,6 +9,31 @@ import { encyclopediaApi } from '../api/endpoints';
 import { SOURCE_TEXT } from '../types';
 import type { EncyclopediaVersion, SearchResult } from '../types';
 
+/** 约定锚点的中文名；后端章节只有 id 时兜底用 */
+const ANCHOR_LABELS: Record<string, string> = {
+  glossary: '术语表',
+  decisions: '决策表',
+  quickref: '速查表',
+};
+
+/** 把 ch01 / sec03 / glossary 变成「第1章 / 第3节 / 术语表」 */
+function anchorLabel(anchor: string): string {
+  const chapter = /^ch(\d+)$/.exec(anchor);
+  if (chapter) return `第${Number(chapter[1])}章`;
+  const section = /^sec(\d+)$/.exec(anchor);
+  if (section) return `第${Number(section[1])}节`;
+  return ANCHOR_LABELS[anchor] ?? '';
+}
+
+/** 导航文案：章节号用中文，标题取百科自身的 h2 文本 */
+function chapterText(chapter: { anchor: string; title: string }): string {
+  const head = anchorLabel(chapter.anchor);
+  const title = chapter.title?.trim() ?? '';
+  if (!title) return head || chapter.anchor;
+  if (head && title.includes(head)) return title;
+  return head ? `${head} ${title}` : title;
+}
+
 const CHAPTERS: ReadonlyArray<readonly [string, string]> = [
   ['ch01', '新生儿护理'],
   ['ch02', '喂养与营养'],
@@ -49,6 +74,10 @@ export default function EncyclopediaPage(): React.ReactElement {
   const [submitted, setSubmitted] = useState<string>('');
 
   const versionState = useApi<EncyclopediaVersion>(() => encyclopediaApi.version(), []);
+  const chaptersState = useApi<Array<{ anchor: string; title: string }>>(
+    () => encyclopediaApi.chapters(),
+    [],
+  );
   const searchState = useApi<SearchResult>(
     () => encyclopediaApi.search(submitted, 20),
     [submitted],
@@ -116,7 +145,10 @@ export default function EncyclopediaPage(): React.ReactElement {
       <div className="encyc-layout">
         <nav className="card chapter-nav" aria-label="章节导航">
           <h2>章节导航</h2>
-          {CHAPTERS.map(([anchor, label]) => (
+          {(chaptersState.data && chaptersState.data.length > 0
+            ? chaptersState.data.map((item) => ({ anchor: item.anchor, label: chapterText(item) }))
+            : CHAPTERS.map(([anchor, label]) => ({ anchor, label: chapterText({ anchor, title: label }) }))
+          ).map(({ anchor, label }) => (
             <a
               key={anchor}
               href={frameSrc.replace(/#.*$/, '') + `#${anchor}`}
@@ -126,7 +158,7 @@ export default function EncyclopediaPage(): React.ReactElement {
               }}
               className={frameHash === anchor ? 'active' : ''}
             >
-              {anchor} {label}
+              {label}
             </a>
           ))}
         </nav>

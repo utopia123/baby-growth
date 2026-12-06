@@ -107,6 +107,35 @@ class _Span:
         return self._content_end
 
 
+def _collect_chapters(document: str) -> list:
+    """按优先级找出章节节点：约定锚点 → 任意带 id 的 h1/h2 → 无 id 的 h2。"""
+    chapters: list = list(_CHAPTER_RE.finditer(document))
+    if chapters:
+        return chapters
+    chapters = list(_GENERIC_CHAPTER_RE.finditer(document))
+    if chapters:
+        return chapters
+    plain = list(_PLAIN_HEADING_RE.finditer(document))
+    return [
+        _Span(f"sec{index:02d}", _strip_tags(match.group(1)), match.start(), match.end(), match.end())
+        for index, match in enumerate(plain, start=1)
+    ]
+
+
+def list_chapters(document: str) -> list[dict[str, str]]:
+    """给前端章节导航用：``[{anchor, title}]``，标题取 h1/h2 的文本。"""
+    result: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for match in _collect_chapters(document):
+        anchor = str(match.group(1)).lower()
+        if anchor in seen:
+            continue
+        seen.add(anchor)
+        title = _strip_tags(str(match.group(2))).strip()[:80]
+        result.append({"anchor": anchor, "title": title})
+    return result
+
+
 def parse_chunks(document: str) -> tuple[list[dict[str, str]], int, list[str]]:
     """切分为 ``(chapter, anchor, title, content)`` 块，返回（块列表, 章数, 锚点列表）。
 
@@ -115,15 +144,7 @@ def parse_chunks(document: str) -> tuple[list[dict[str, str]], int, list[str]]:
     无 id 的 h2 编号——否则换一本书就永远导不进来。
     """
     anchors = _ANCHOR_RE.findall(document)
-    chapters: list = list(_CHAPTER_RE.finditer(document))
-    if not chapters:
-        chapters = list(_GENERIC_CHAPTER_RE.finditer(document))
-    if not chapters:
-        plain = list(_PLAIN_HEADING_RE.finditer(document))
-        chapters = [
-            _Span(f"sec{index:02d}", _strip_tags(match.group(1)), match.start(), match.end(), match.end())
-            for index, match in enumerate(plain, start=1)
-        ]
+    chapters = _collect_chapters(document)
     if not chapters:
         # 兜底：HTML 结构不规范时按 chNN 锚点出现位置粗略切章
         # 标题优先取锚点后最近的标题标签文本，避免把后续章节内容混进标题
@@ -433,4 +454,10 @@ def main() -> None:
     sys.exit(0)
 
 
-__all__ = ["ANCHOR_MAP", "import_encyclopedia", "parse_chunks", "write_version_json"]
+__all__ = [
+    "ANCHOR_MAP",
+    "import_encyclopedia",
+    "list_chapters",
+    "parse_chunks",
+    "write_version_json",
+]

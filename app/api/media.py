@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import mimetypes
 from pathlib import Path
+from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import FileResponse
@@ -33,7 +34,13 @@ async def verify_media_access(
     """口令为空时放行（内网直连场景）；设了口令则任一途径匹配即可。"""
     if not APP_PASSWORD:
         return
-    provided = {x_app_password, _pw, request.cookies.get(COOKIE_NAME)}
+    cookie = request.cookies.get(COOKIE_NAME)
+    provided = {
+        x_app_password,
+        _pw,
+        cookie,
+        unquote(cookie) if cookie else None,
+    }
     if APP_PASSWORD not in provided:
         raise ApiError(CODE_UNAUTHORIZED, "未授权：口令错误或缺失")
 

@@ -381,6 +381,8 @@ legend { padding: 0 8px; color: var(--muted); font-weight: 700; font-size: 13px;
 
 @media (max-width: 900px) {
   .two-column, .encyc-layout { grid-template-columns: 1fr; }
+  /* 窄屏下章节导航别占满一屏，正文才是主体 */
+  .chapter-nav { max-height: 240px; }
   .topbar { gap: 8px 10px; padding: 10px 14px; }
   .main-nav {
     order: 4; flex: 1 1 100%; width: 100%;

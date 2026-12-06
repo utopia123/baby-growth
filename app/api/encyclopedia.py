@@ -21,6 +21,12 @@ router = APIRouter(
 )
 
 
+@router.get("/chapters")
+def chapters(conn: sqlite3.Connection = Depends(get_db)) -> dict:
+    """当前百科的章节列表：锚点 + 标题，供左侧导航用。"""
+    return ok(EncyclopediaService(conn).chapters())
+
+
 @router.get("/version")
 def version(conn: sqlite3.Connection = Depends(get_db)) -> dict:
     """当前版本（尚未导入时返回空版本对象）。"""
