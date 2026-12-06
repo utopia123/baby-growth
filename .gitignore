@@ -69,3 +69,7 @@ desktop.ini
 
 # TypeScript 增量构建缓存
 *.tsbuildinfo
+
+# 运行时状态文件
+/data/backups/status.json
+/data/backups/manifest.sha256
