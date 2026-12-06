@@ -11,7 +11,7 @@ from typing import Any
 
 from app.api.errors import ApiError
 from app.config import ORIGINALS_DIR, PHOTOS_DIR, RECYCLE_DIR
-from app.core.constants import CODE_NOT_FOUND, DATETIME_FORMAT, MEDIA_PREFIX
+from app.core.constants import CODE_NOT_FOUND, CODE_VALIDATION, DATETIME_FORMAT, MEDIA_PREFIX
 from app.core.dates import now_datetime_str
 from app.core.hashing import sha256_stream
 from app.core.image import process_image, strip_gps_in_file
@@ -77,7 +77,16 @@ class PhotoService:
             if existing is not None:
                 return photo_to_dto(self.conn, existing), True
 
-            processed = process_image(data)
+            try:
+                processed = process_image(data)
+            except Exception as exc:  # Pillow 无法识别格式时抛 UnidentifiedImageError
+                if "cannot identify image file" in str(exc) or exc.__class__.__name__ == "UnidentifiedImageError":
+                    raise ApiError(
+                        CODE_VALIDATION,
+                        "不支持的图片格式。目前支持 JPG / PNG / WebP / GIF / BMP；"
+                        "iPhone 拍的 HEIC 照片请先在相册里导出为 JPG 再上传。",
+                    ) from exc
+                raise
             taken = datetime.strptime(processed.taken_at[:19], DATETIME_FORMAT)
             name = f"{taken.strftime('%Y%m%d_%H%M%S')}_{digest[:8]}{processed.ext}"
             subdir = taken.strftime("%Y/%m")

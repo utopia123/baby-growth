@@ -53,6 +53,20 @@ def test_sha256_dedup_second_upload_reused(client):
     assert len(list((PHOTOS_DIR / "thumbs").rglob("*.webp"))) == 1
 
 
+def test_unsupported_image_returns_readable_400(client):
+    """上传非图片（如 iPhone 的 HEIC）时应返回 40001 中文提示，而不是 500 内部错误。"""
+    heic = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"
+    response = client.post(
+        "/api/photos/upload",
+        files={"file": ("IMG_0001.HEIC", heic, "application/octet-stream")},
+    )
+    assert response.status_code == 400
+    body = response.json()
+    assert body["code"] == 40001
+    assert "不支持的图片格式" in body["message"]
+    assert "0x" not in body["message"]
+
+
 def test_webp_thumbnail_and_dto_privacy(client):
     """R-14/R-15：WebP 缩略图长边<=800；列表 DTO 不暴露原图路径与 GPS 坐标。"""
     create_child(client)
