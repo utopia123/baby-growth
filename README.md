@@ -124,36 +124,6 @@ docker compose up -d --build
 
 Python 3.11 + FastAPI 单进程（同时托管接口与页面）· SQLite（WAL + FTS5）· React 18 + Vite + TypeScript + ECharts · Pillow 处理图片 · Docker Compose 部署。
 
-<details>
-<summary><b>🚑 常见问题</b></summary>
-
-<br>
-
-| 现象 | 原因 | 处理 |
-|---|---|---|
-| 手机打不开，NAS 上能开 | 端口被防火墙挡了 | 在 NAS 防火墙放行 8080 |
-| 页面能开，操作都提示 `40101` | 设了口令，当前浏览器还没填 | 「设置 → 安全」填一次 |
-| 时间差 8 小时 | 时区没生效 | compose 里确认 `TZ: Asia/Shanghai` |
-| 换端口后打不开 | 只改了映射没改访问地址 | 用 `http://<NAS 的 IP>:新端口` 访问 |
-| 想升级到新版本 | — | `docker compose pull && docker compose up -d` |
-
-</details>
-
-<details>
-<summary><b>🛠 从源码构建</b></summary>
-
-<br>
-
-```bash
-git clone https://github.com/utopia123/baby-growth.git
-cd baby-growth
-docker compose up -d --build
-```
-
-开发者参考：`pip install -r requirements.txt -r requirements-dev.txt`；`cd web && npm install && npm run build`；`python -m pytest tests/ -q`。
-
-</details>
-
 ## ⚠️ 已知限制
 
 - 定时快照、失败告警、数据导出向导目前只有骨架，未实现完整业务逻辑。
