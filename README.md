@@ -206,52 +206,72 @@ data/
 仓库里已经有这个文件，完整内容如下，方便直接复制：
 
 ```yaml
+# 孩子成长记录 · 容器编排
+#
+# 用法：
+#   cp .env.example .env        # 至少改 DATA_HOST_DIR 与 APP_BIND
+#   docker compose up -d --build
+#
+# 两条硬规则：
+#   1. DATA_HOST_DIR 不要指向网盘 / Syncthing 等双向同步目录
+#      —— SQLite 的 *.db 与 -wal / -shm 被双向同步会损坏数据库。
+#   2. 容器以 uid 1000 运行，NAS 上的数据目录需要 chown 1000:1000，否则反复重启。
+
 services:
+  # ───────────────── 应用容器 ─────────────────
+  # 单进程同时提供 API 与前端页面，镜像内含已编译好的 React 产物
   app:
-    build: .
-    image: baby-growth:local
+    build: .                        # 用仓库根目录的 Dockerfile 构建（内含前端编译阶段）
+    image: baby-growth:local        # 本地镜像名，backup 服务复用同一个镜像
     container_name: baby-growth-app
-    restart: unless-stopped
+    restart: unless-stopped         # 开机自启；手动 stop 之后不再拉起
     ports:
+      # 宿主机监听地址:端口 -> 容器内固定 8080
+      # 127.0.0.1 只有本机能访问；NAS 要给局域网访问就改 0.0.0.0
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
     environment:
-      TZ: ${TZ:-Asia/Shanghai}
-      DATA_ROOT: /data
-      APP_PORT: "8080"
-      APP_PASSWORD: ${APP_PASSWORD:-}
-      BACKUP_CRON_ENABLED: ${BACKUP_CRON_ENABLED:-false}
-      RETENTION_DAILY: ${RETENTION_DAILY:-7}
-      RETENTION_WEEKLY: ${RETENTION_WEEKLY:-4}
-      RETENTION_MONTHLY: ${RETENTION_MONTHLY:-12}
+      TZ: ${TZ:-Asia/Shanghai}        # 容器时区，影响所有时间显示与快照命名
+      DATA_ROOT: /data                # 容器内数据根目录，不要改
+      APP_PORT: "8080"                # 与上面 ports 的右侧保持一致
+      APP_PASSWORD: ${APP_PASSWORD:-} # 留空 = 关闭鉴权；非空则接口需带 X-App-Password
+      BACKUP_CRON_ENABLED: ${BACKUP_CRON_ENABLED:-false} # 是否开启定时快照守护
+      RETENTION_DAILY: ${RETENTION_DAILY:-7}             # 日快照保留份数
+      RETENTION_WEEKLY: ${RETENTION_WEEKLY:-4}           # 周快照保留份数
+      RETENTION_MONTHLY: ${RETENTION_MONTHLY:-12}        # 月快照保留份数
     volumes:
+      # 宿主机目录 -> 容器 /data，这是唯一需要备份的目录
+      # 不要指向网盘 / 双向同步目录，原因见文件头
       - "${DATA_HOST_DIR:-./data}:/data"
     healthcheck:
+      # 探活：请求 /healthz，该端点内部会做一次 PRAGMA integrity_check
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3).read()"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
+      interval: 30s       # 每 30 秒探一次
+      timeout: 5s         # 单次超时 5 秒
+      retries: 3          # 连续失败 3 次判定为 unhealthy
+      start_period: 20s   # 启动宽限 20 秒，这段时间的失败不计入重试
 
+  # ───────────────── 备份容器 ─────────────────
+  # 与 app 共用同一个镜像，只把启动命令换成备份守护进程，不对外暴露端口
   backup:
-    build: .
+    build: .                        # 与 app 相同的构建上下文，命中同一份镜像层
     image: baby-growth:local
     container_name: baby-growth-backup
     restart: unless-stopped
-    command: ["python", "-m", "app.scripts.backup_daemon"]
+    command: ["python", "-m", "app.scripts.backup_daemon"] # 覆盖默认的 uvicorn 启动命令
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       DATA_ROOT: /data
       APP_PORT: "8080"
-      APP_PASSWORD: ""
+      APP_PASSWORD: ""              # 备份进程不起 HTTP 服务，不需要口令
       BACKUP_CRON_ENABLED: ${BACKUP_CRON_ENABLED:-false}
       RETENTION_DAILY: ${RETENTION_DAILY:-7}
       RETENTION_WEEKLY: ${RETENTION_WEEKLY:-4}
       RETENTION_MONTHLY: ${RETENTION_MONTHLY:-12}
     volumes:
-      - "${DATA_HOST_DIR:-./data}:/data"
+      - "${DATA_HOST_DIR:-./data}:/data" # 与 app 挂同一个目录，才能读到数据库
     depends_on:
       app:
-        condition: service_healthy
+        condition: service_healthy  # 必须等 app 探活通过才启动，避免读到半初始化的库
 ```
 
 > 🔴 **`DATA_HOST_DIR` 不要指向网盘 / Syncthing 这类双向同步目录。** SQLite 的 `*.db` 与 `-wal` / `-shm` 被双向同步会直接损坏数据库。需要多设备备份，请用快照做单向推送。
