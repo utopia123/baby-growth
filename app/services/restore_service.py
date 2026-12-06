@@ -70,18 +70,31 @@ def restore_from_snapshot(relative: str, target: Path | None = None) -> dict[str
 
     # 替换动作放进写锁里，避免和正在进行的写事务交叉
     with write_transaction_lock():
+        # 新库必须配空的 -wal/-shm，否则会拿旧日志去回放新库，直接坏库。
+        # 删不掉就说明还有连接占着，宁可中止也不能带着旧日志继续。
         for suffix in ("-wal", "-shm"):
             stale = Path(str(destination) + suffix)
-            if stale.exists():
+            if not stale.exists():
+                continue
+            try:
                 stale.unlink()
+            except Exception as exc:  # noqa: BLE001 —— 任何删不掉的情况都要中止
+                staging.unlink(missing_ok=True)
+                raise ApiError(
+                    CODE_VALIDATION,
+                    "还有连接占着数据库（-wal 删不掉），无法就地恢复。"
+                    "请先 docker compose down，再用命令行恢复："
+                    f"python -m app.scripts.restore --db {relative}",
+                ) from exc
+
         try:
             os.replace(staging, destination)
-        except PermissionError as exc:
+        except Exception as exc:  # noqa: BLE001
             staging.unlink(missing_ok=True)
             raise ApiError(
                 CODE_VALIDATION,
                 "数据库文件仍被占用，无法就地恢复。请先执行 docker compose down，"
-                "再用命令行恢复：python -m app.scripts.restore --db " + relative,
+                f"再用命令行恢复：python -m app.scripts.restore --db {relative}",
             ) from exc
 
     return {
