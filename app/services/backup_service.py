@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +21,8 @@ from app.config import (
     BACKUPS_DIR,
     DATA_ROOT,
     DB_PATH,
+    ENCYCLOPEDIA_DIR,
+    PHOTOS_DIR,
     MANIFEST_PATH,
     RETENTION_DAILY,
     RETENTION_MONTHLY,
@@ -84,6 +88,8 @@ class BackupService:
             target.unlink(missing_ok=True)
             raise ApiError(CODE_INTERNAL, f"快照 integrity_check 失败：{integrity}，未计入有效备份")
 
+        assets = self.snapshot_assets(day)
+
         digest = sha256_file(target)
         relative = f"db/daily/{target.name}"
         self._upsert_manifest(relative, digest)
@@ -101,7 +107,59 @@ class BackupService:
             "integrity": integrity,
             "manifest_sha256": digest,
             "size_bytes": target.stat().st_size,
+            "assets": assets,
         }
+
+    def snapshot_assets(self, day: str | None = None) -> dict[str, Any]:
+        """把照片原图与百科正文硬链接进 backups/assets/<day>/。
+
+        同一分区内 os.link 零拷贝；跨分区自动退化为复制。已存在的文件跳过，
+        因此重复调用是增量的。这是唯一能救回「照片丢了」的那份备份。
+        """
+        day = day or datetime.now().strftime(SNAPSHOT_DATE_FORMAT)
+        target_root = BACKUP_ASSETS_DIR / day
+        sources = (PHOTOS_DIR / "originals", ENCYCLOPEDIA_DIR)
+        linked = copied = skipped = total_bytes = 0
+        for source_dir in sources:
+            if not source_dir.exists():
+                continue
+            for path in source_dir.rglob("*"):
+                if not path.is_file() or path.name.startswith("."):
+                    continue
+                destination = target_root / path.relative_to(DATA_ROOT)
+                if destination.exists():
+                    skipped += 1
+                    continue
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.link(path, destination)
+                    linked += 1
+                except OSError:
+                    shutil.copy2(path, destination)
+                    copied += 1
+                total_bytes += path.stat().st_size
+        self._prune_assets()
+        return {
+            "dir": f"assets/{day}",
+            "linked": linked,
+            "copied": copied,
+            "skipped": skipped,
+            "bytes": total_bytes,
+        }
+
+    @staticmethod
+    def _prune_assets() -> None:
+        """只保留最近 RETENTION_DAILY 份素材快照。"""
+        if not BACKUP_ASSETS_DIR.exists():
+            return
+        snapshots = sorted(
+            (item for item in BACKUP_ASSETS_DIR.iterdir() if item.is_dir()),
+            key=lambda item: item.name,
+        )
+        if len(snapshots) <= RETENTION_DAILY:
+            return
+        for stale in snapshots[: len(snapshots) - RETENTION_DAILY]:
+            shutil.rmtree(stale, ignore_errors=True)
 
     @staticmethod
     def status() -> dict[str, Any]:

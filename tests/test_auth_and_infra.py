@@ -75,6 +75,12 @@ def test_static_frontend_served(client):
     assert "text/html" in response.headers.get("content-type", "")
 
 
+def test_docs_endpoints_disabled(client):
+    """接口清单不对外暴露：/docs、/redoc、/openapi.json 都应 404。"""
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404, path
+
+
 def test_spa_route_falls_back_to_index(client):
     """浏览器直接访问 /settings 这类前端路由时，应返回 HTML 而不是 JSON 404。"""
     page = client.get("/settings", headers={"Accept": "text/html"})

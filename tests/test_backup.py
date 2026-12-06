@@ -92,3 +92,78 @@ def test_snapshot_twice_upserts_manifest_line(client):
     ]
     assert len(lines) == 1
     assert len(client.get("/api/backup/snapshots").json()["data"]) == 1
+
+
+def test_snapshot_includes_photo_assets(client):
+    """快照必须把照片原图一起备走——数据库快照救不回照片。"""
+    from tests.conftest import make_image_bytes
+
+    child = create_child(client)
+    upload = client.post(
+        "/api/photos/upload",
+        files={"file": ("a.jpg", make_image_bytes(), "image/jpeg")},
+        data={"child_id": str(child["id"])},
+    )
+    assert upload.status_code == 201
+
+    snapshot = client.post("/api/backup/snapshot").json()["data"]
+    assets = snapshot["assets"]
+    assert assets["linked"] + assets["copied"] >= 1
+
+    day_dir = BACKUPS_DIR / assets["dir"]
+    originals = day_dir / "photos" / "originals"
+    assert originals.exists()
+    assert any(path.is_file() for path in originals.rglob("*.jpg"))
+
+
+def test_restore_script_recovers_deleted_rows(tmp_path):
+    """--list 列出快照；--db 恢复后数据应回来，且恢复结果通过完整性检查。
+
+    用 --target 恢复到临时文件：不碰线上库，也不受 Windows 上库文件被占用影响。
+    """
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from app.config import BASE_DIR
+    from app.db.connection import db_connection
+    from app.services.backup_service import BackupService
+    from app.services.children_service import ChildService
+    from tests.conftest import reset_state
+
+    reset_state()
+    with db_connection() as conn:
+        child = ChildService(conn).create(
+            {"name": "待恢复", "birth_date": "2025-01-01", "sex": "M"}
+        )
+    snapshot = BackupService().create_snapshot()
+    snapshot_path = BACKUPS_DIR / snapshot["file"]
+
+    with db_connection() as conn:
+        conn.execute("DELETE FROM children WHERE id = ?", (child["id"],))
+
+    env = dict(os.environ)
+    listing = subprocess.run(
+        [sys.executable, "-m", "app.scripts.restore", "--list"],
+        capture_output=True, text=True, env=env, cwd=str(Path(BASE_DIR)),
+    )
+    assert listing.returncode == 0, listing.stdout + listing.stderr
+    assert snapshot["file"] in listing.stdout
+
+    restored = tmp_path / "restored.db"
+    result = subprocess.run(
+        [
+            sys.executable, "-m", "app.scripts.restore",
+            "--db", str(snapshot_path), "--target", str(restored),
+        ],
+        capture_output=True, text=True, env=env, cwd=str(Path(BASE_DIR)),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "integrity_check=ok" in result.stdout
+    assert restored.exists()
+
+    conn = sqlite3.connect(str(restored))
+    rows = conn.execute("SELECT COUNT(*) FROM children").fetchone()[0]
+    conn.close()
+    assert rows == 1

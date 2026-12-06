@@ -108,11 +108,29 @@ docker compose up -d --build
 
 ## 💾 数据与备份
 
-- **数据**：`data/` 一个目录搞定（SQLite 文件 + 照片 + 快照），整个拷走就等于完整迁移。
-- **备份**：网页「设置 → 备份 → 立即创建快照」，生成带完整性检查和校验清单的快照。
-- **恢复**：`docker compose down` → 用快照覆盖 `data/db/growth.db` → 删掉残留的 `-wal` / `-shm` → `docker compose up -d`。
+- **数据**：`data/` 一个目录搞定（SQLite 数据库 + 照片 + 百科），整个拷走就等于完整迁移。
+- **备份**：网页「设置 → 备份 → 立即创建快照」，一次会备两样东西：
+  - `backups/db/daily/YYYYMMDD.db` —— 数据库一致性快照，附完整性检查与 sha256 清单
+  - `backups/assets/YYYYMMDD/` —— **照片原图与百科正文**，同盘硬链接，几乎不占额外空间
 
-⚠️ 别直接 `cp` 正在用的数据库文件，容易拷到一半撕裂。
+  数据库能重建，照片不能，所以照片单独备一份。
+
+- **自动备份**：compose 里加一行 `BACKUP_CRON_ENABLED: "true"`，每天 03:00 自动快照 + 清理回收站里超期的照片，不需要再挂第二个容器。
+
+**恢复**（先停容器）：
+
+```bash
+docker compose down
+docker compose run --rm app python -m app.scripts.restore --list
+docker compose run --rm app python -m app.scripts.restore --db backups/db/daily/20261206.db
+docker compose up -d
+```
+
+恢复脚本会先核对 sha256、再对现行库做 `wal_checkpoint(TRUNCATE)`、覆盖后重跑完整性检查，任何一步不过都会回滚并保留 `growth.db.before-restore`。
+
+想先演练不动线上数据，加 `--target /tmp/try.db` 恢复到另一个文件验证即可。
+
+⚠️ 别直接 `cp` 正在使用的数据库文件，容易拷到一半撕裂。
 
 ## 📖 育儿百科
 

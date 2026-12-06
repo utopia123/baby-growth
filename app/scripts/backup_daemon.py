@@ -1,12 +1,20 @@
-"""备份容器入口：确保目录结构就位 + 驻留（定时/NAS 为 P1 预留骨架）。"""
+"""备份容器入口：按日快照 + 素材备份 + 回收站清理。
+
+BACKUP_CRON_ENABLED=true 时，每天 SNAPSHOT_HOUR 点执行一次：
+1. 数据库一致性快照（sqlite .backup + integrity_check + manifest）
+2. 照片原图 / 百科正文的硬链接快照（增量）
+3. 回收站里超期的照片物理清理
+
+false 时保持原行为：只确保目录就位并驻留，备份全部手动。
+"""
 
 from __future__ import annotations
 
 import logging
 import time
-
 from app.config import BACKUP_CRON_ENABLED
 from app.services.backup_service import BackupService
+from app.services.scheduler import run_forever, run_once
 
 logging.basicConfig(
     level=logging.INFO,
@@ -14,25 +22,20 @@ logging.basicConfig(
 )
 logger = logging.getLogger("baby-growth-backup")
 
+__all__ = ["run", "run_once"]
+
 
 def run() -> None:
-    """初始化备份目录并驻留；P0 不自动触发快照，业务侧手动 API 可随时调用。"""
     dirs = BackupService.ensure_dirs()
     logger.info("备份容器启动，目录就绪：%s", dirs)
-    if BACKUP_CRON_ENABLED:
-        logger.info(
-            "定时调度为 P1 预留骨架：当前版本不自动触发；"
-            "可手动调用 POST /api/backup/snapshot"
-        )
-    else:
-        logger.info(
-            "BACKUP_CRON_ENABLED=false：仅驻留并保持目录就位；"
-            "定时快照与 NAS 单向推送为 P1 预留"
-        )
-    while True:
-        # 驻留心跳：容器存活即保证备份目录与挂载卷处于就绪状态
-        time.sleep(3600)
-        logger.info("备份容器驻留中…")
+
+    if not BACKUP_CRON_ENABLED:
+        logger.info("BACKUP_CRON_ENABLED=false：仅驻留并保持目录就位，备份请手动触发")
+        while True:
+            time.sleep(3600)
+            logger.info("备份容器驻留中…")
+
+    run_forever()
 
 
 if __name__ == "__main__":
