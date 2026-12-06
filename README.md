@@ -46,7 +46,7 @@
 git clone https://github.com/utopia123/baby-growth.git
 cd baby-growth
 
-cp .env.example .env      # 按需修改，见下方「配置项」
+cp .env.example .env      # 至少改 DATA_HOST_DIR 与 APP_BIND，见「第 2 步」
 docker compose up -d --build
 ```
 
@@ -57,22 +57,146 @@ docker compose up -d --build
 
 首次进入请先在「儿童档案」录入孩子信息，再录入第一条生长记录。
 
-## 🐳 部署到 NAS
+想一次部署到位、少踩坑，看下面的详细指南。
 
-群晖、威联通、绿联等支持 Docker 的 NAS 都能直接跑。以数据目录 `/volume1/docker/baby-growth/data` 为例：
+## 📦 详细部署指南
 
-1. 在 NAS 上建好数据目录，例如 `/volume1/docker/baby-growth/data`。
-2. 编辑 `.env`：
+### 第 0 步 · 环境检查
 
-   ```dotenv
-   DATA_HOST_DIR=/volume1/docker/baby-growth/data
-   APP_BIND=0.0.0.0
-   APP_PORT=8080
-   APP_PASSWORD=换成一个你自己的口令
-   ```
+| 检查项 | 命令 | 通过标准 |
+|---|---|---|
+| Docker 已安装 | `docker --version` | 输出 `Docker version 20.10` 或更高 |
+| Compose v2 | `docker compose version` | 有输出。**是 `docker compose`（空格），不是老的 `docker-compose`（连字符）** |
+| 守护进程在跑 | `docker info` | 不报 `Cannot connect to the Docker daemon` |
+| 端口空闲 | Windows `netstat -ano \| findstr :8080`<br>Linux `ss -lntp \| grep 8080` | 无输出。被占用就改 `APP_PORT` |
+| 磁盘够用 | `docker system df` | ≥ 2 GB（镜像约 600 MB，另加数据与照片） |
 
-3. 把项目放进 NAS（`git clone` 或文件管理上传），进入目录执行 `docker compose up -d --build`。
-4. 手机或电脑访问 `http://<NAS 的局域网 IP>:8080`。
+架构不用操心：`python:3.11-slim` 与 `node:20-alpine` 都有 amd64 / arm64 两套，群晖、绿联的 ARM 机型也能直接构建。
+
+### 第 1 步 · 准备数据目录
+
+所有状态——数据库、原图、缩略图、回收站、快照——都落在这一个目录里，**它是唯一需要备份的东西**。
+
+**选位置的两条硬规则：**
+
+1. **不要放进双向同步目录**（Syncthing、OneDrive、iCloud、坚果云、NAS 同步文件夹）。SQLite 的 `*.db` 与 `-wal` / `-shm` 一旦被双向同步就会损坏数据库——这不是概率问题。
+2. **目录必须能被 uid 1000 写入**。镜像以 `1000:1000` 非 root 身份运行，NAS 上常见的 `root:root` 目录会让容器反复重启。
+
+| 平台 | 建议路径 |
+|---|---|
+| Windows | `D:\baby-growth\data` |
+| 群晖 DSM | `/volume1/docker/baby-growth/data` |
+| 绿联 UGOS | `/volume1/docker/baby-growth/data` |
+| 威联通 QTS | `/share/Container/baby-growth/data` |
+| 通用 Linux | `/srv/baby-growth/data` |
+
+创建并授权：
+
+```bash
+# Linux / NAS（SSH 登录后执行）
+sudo mkdir -p /volume1/docker/baby-growth/data
+sudo chown -R 1000:1000 /volume1/docker/baby-growth/data
+```
+
+```powershell
+# Windows（Docker Desktop 用 WSL2 后端，通常不需要额外授权）
+New-Item -ItemType Directory -Force -Path D:\baby-growth\data
+```
+
+### 第 2 步 · 写 `.env`
+
+```bash
+cp .env.example .env
+```
+
+完整内容：
+
+```dotenv
+TZ=Asia/Shanghai
+DATA_HOST_DIR=D:/baby-growth/data
+APP_BIND=127.0.0.1
+APP_PORT=8080
+APP_PASSWORD=
+BACKUP_CRON_ENABLED=false
+RETENTION_DAILY=7
+RETENTION_WEEKLY=4
+RETENTION_MONTHLY=12
+```
+
+**必须改的三项：**
+
+| 变量 | 改成什么 | 不改的后果 |
+|---|---|---|
+| `DATA_HOST_DIR` | 第 1 步建好的**绝对路径** | 数据落进项目内 `./data`，一次 `git clean` 全没 |
+| `APP_BIND` | 要给手机 / 平板用就写 `0.0.0.0` | 只有宿主机自己能打开，手机连不上 |
+| `APP_PASSWORD` | 局域网里不止你一个人时，设一个 | 任何能连到这个端口的人都能读写全部数据 |
+
+生成一个随机口令：
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(12))"
+```
+
+### 第 3 步 · 构建并启动
+
+```bash
+docker compose up -d --build
+```
+
+首次构建要装 npm 与 pip 依赖，**3–8 分钟属正常**（ARM 机型更慢）。想看实时进度就去掉 `-d`。
+
+启动顺序里有两点容易误会：
+
+- `app` 有 `healthcheck`，`start_period: 20s` 是留给进程起来的宽限，这段时间 `STATUS` 显示 `(health: starting)` 是对的
+- `backup` 是 `depends_on: app: condition: service_healthy`，**必须等 app 健康才启动**。所以刚 `up` 完看到 backup 停在 `Created` 不是故障
+
+### 第 4 步 · 验证部署
+
+```bash
+docker compose ps           # 两个容器都 running，app 的 STATUS 带 (healthy)
+docker compose logs -f app  # 应看到 Uvicorn running on http://0.0.0.0:8080
+curl http://127.0.0.1:8080/healthz
+```
+
+`/healthz` 正常返回：
+
+```json
+{"code":0,"message":"ok","data":{"status":"ok","db":true,"integrity":"ok"}}
+```
+
+返回 `503` 说明数据库不可用或完整性检查没过。先看 `docker compose logs app`，九成是第 1 步的目录权限问题。
+
+再看数据目录，应该已经长出这些：
+
+```
+data/
+├── db/growth.db                     # SQLite 主库
+├── photos/{originals,thumbs,recycle}/
+├── backups/{db,assets}/
+└── encyclopedia/
+```
+
+### 第 5 步 · 首次使用
+
+1. 浏览器打开 `http://<宿主机地址>:8080`
+2. **「儿童档案」** → 新建，填昵称、性别、出生日期；早产儿填上孕周，之后曲线自动按矫正月龄计算
+3. **「成长」** → 录入第一条身高 / 体重
+4. **「设置 → 安全」** → 第 2 步设了 `APP_PASSWORD` 的话，在这里填一次并保存
+5. **「设置 → 百科」** → 导入你自己的百科 HTML（见下文「育儿百科」）
+
+> 口令存在浏览器 localStorage 里，**每个浏览器 / 设备都要各自填一次**。没填的话所有接口返回 `40101`，页面看起来像坏了。
+
+## 🐳 各平台部署要点
+
+| 平台 | 代码怎么放 | 数据目录 | 主要坑 |
+|---|---|---|---|
+| **Windows + Docker Desktop** | `git clone` 到任意盘 | `D:/baby-growth/data` | 项目别放在 OneDrive 同步目录里 |
+| **群晖 DSM 7** | Container Manager → 项目 → 新建；或 SSH 到 `/volume1/docker/` 再 `git clone` | `/volume1/docker/baby-growth/data` | 目录属主是 `root`，必须 `chown 1000:1000`；防火墙要放行端口 |
+| **绿联 UGOS** | 文件管理上传，或 SSH | `/volume1/docker/baby-growth/data` | 同上；非 `/volume1` 分区的路径要自己确认 |
+| **威联通 QTS** | Container Station，或 SSH 到 `/share/Container/` | `/share/Container/baby-growth/data` | 共享文件夹默认属主不是 1000 |
+| **通用 Linux** | `git clone` 到家目录 | `/srv/baby-growth/data` | 记得开 `ufw` / `firewalld` 端口 |
+
+> **只用图形界面、不敲 `docker compose` 的 NAS**：把 compose 里两个服务分别建成两个容器，**镜像填同一个**（先构建一次），`backup` 容器把启动命令改成 `python -m app.scripts.backup_daemon`，卷映射与环境变量照 compose 抄。
 
 > `APP_BIND=0.0.0.0` 表示监听所有网卡，局域网内设备都能访问。
 > **不要把端口直接映射到公网**；确实需要外网访问，请走反向代理并设置 `APP_PASSWORD`。
@@ -167,6 +291,39 @@ docker compose up -d
 ```
 
 **迁移**：把 `data/` 目录 + `docker-compose.yml` + `.env` 拷到新机器，`docker compose up -d` 即可，不依赖旧环境。
+
+## 🆙 升级与回滚
+
+升级前**先做一次快照**（「设置 → 备份 → 立即创建快照」）。如果新版本改了表结构，回滚旧镜像不会自动回滚数据。
+
+```bash
+cd baby-growth
+git pull
+docker compose up -d --build      # 重建镜像并重启，数据目录不动
+docker compose ps                 # 等 app 变成 (healthy)
+```
+
+回滚：
+
+```bash
+git checkout <上一个可用的 tag 或 commit>
+docker compose up -d --build
+```
+
+> 镜像名固定是 `baby-growth:local`，每次构建都会覆盖。想留旧版本，构建完手动存档：`docker tag baby-growth:local baby-growth:v1.0.2`。
+
+## 🚑 排障
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 容器一直 `Restarting`，日志报 `unable to open database file` / `Permission denied` | 数据目录属主不是 uid 1000 | `sudo chown -R 1000:1000 <DATA_HOST_DIR>`，再 `docker compose restart` |
+| 容器 `Restarting`，日志报 `port is already allocated` | 8080 被别的程序占用 | 改 `.env` 里的 `APP_PORT`，重新 `up -d` |
+| 宿主机能开、手机打不开 | `APP_BIND=127.0.0.1` | 改 `0.0.0.0`，并确认防火墙放行该端口 |
+| 页面能开，但所有操作都提示 `40101` | 服务端设了 `APP_PASSWORD`，当前浏览器还没填 | 「设置 → 安全」填一次并保存 |
+| `/healthz` 返回 503 | 数据库缺失，或 `integrity_check` 没过 | 看 `docker compose logs app`；必要时从 `backups/db/daily/` 取快照恢复 |
+| 记录时间差 8 小时 | 容器时区没生效 | `.env` 设 `TZ=Asia/Shanghai`，重建容器 |
+| 构建长时间卡在 `Building wheel for Pillow` | 当前架构没匹配到预编译 wheel（ARM 机型或网络受限） | 确认能访问 PyPI；ARM 机器确认拉的是 arm64 镜像而非模拟 amd64 |
+| 写入报 `database is locked` | 有第二个进程在写同一个库（典型：库被放进了同步盘） | 确认没有别的容器 / 同步程序碰这个文件 |
 
 ## 📖 育儿百科
 
