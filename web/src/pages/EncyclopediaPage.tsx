@@ -171,7 +171,7 @@ export default function EncyclopediaPage(): React.ReactElement {
                 className="encyc-frame"
                 src={frameSrc}
                 title="育儿百科正文"
-                sandbox=""
+                sandbox="allow-scripts"
                 referrerPolicy="no-referrer"
               />
               <p className="muted">{SOURCE_TEXT} · 当前版本 {version}</p>

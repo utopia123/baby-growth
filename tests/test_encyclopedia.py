@@ -252,8 +252,8 @@ def test_chapters_use_section_ids_not_toc_headings(client):
     assert "glossary" in anchors
 
 
-def test_served_html_strips_scripts_and_expands_chapters(client):
-    """响应百科正文时去掉脚本、展开折叠章节——否则锚点跳过去只看到一行标题。"""
+def test_served_html_expands_chapters_and_keeps_book_search(client):
+    """响应百科正文时展开折叠章节；书内搜索脚本要保留（搜索是刚需）。"""
     html = (
         "<html><body><h1>测试书</h1>"
         "<details class='chapter' id='ch1' open><summary><span class='tt'>第1章 甲</span></summary><p>甲正文。</p></details>"
@@ -268,6 +268,7 @@ def test_served_html_strips_scripts_and_expands_chapters(client):
     ).status_code == 200
 
     body = client.get("/encyclopedia/current.html").text
-    assert "<script" not in body
     assert body.count("<details") == 2
     assert body.count(" open>") >= 2  # ch1 本来就 open，ch2 被补上
+    # 脚本保留：iframe 用 allow-scripts（不带 allow-same-origin）隔离执行
+    assert "<script" in body

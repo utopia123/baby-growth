@@ -83,10 +83,12 @@ _HTML_CACHE: dict[str, tuple[float, str]] = {}
 def _adapt_encyclopedia_html(file_path: Path) -> str:
     """把导入的百科 HTML 适配到当前页面。
 
-    两件事：
-    1. 去掉 ``<script>``：iframe 已经 sandbox 禁脚本，留着只会白下载；
-    2. 给 ``<details>`` 补 ``open``：章节是折叠的，左侧导航跳过去只会看到
-       一行标题，用户还得再点一次。展开后锚点跳转才真正落到正文。
+    只做一件事：给 ``<details>`` 补 ``open``。章节是折叠的，左侧导航跳过去只会
+    看到一行标题，用户还得再点一次；展开后锚点跳转才真正落到正文。
+
+    书自带的脚本保留——iframe 以 ``sandbox="allow-scripts"``（不含
+    ``allow-same-origin``）加载，脚本跑在不透明来源里，动不了主应用的
+    localStorage、cookie 和接口，但书内搜索这类纯 DOM 操作照常可用。
 
     原文文件不动（备份、回滚、导出都还是原样），只在响应时转换。
     """
@@ -96,7 +98,6 @@ def _adapt_encyclopedia_html(file_path: Path) -> str:
         return cached[1]
 
     raw = file_path.read_text(encoding="utf-8", errors="replace")
-    raw = re.sub(r"<script\b[^>]*>.*?</script>", "", raw, flags=re.IGNORECASE | re.DOTALL)
 
     def _open_details(match: re.Match[str]) -> str:
         tag = match.group(0)
