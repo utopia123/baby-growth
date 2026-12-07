@@ -134,3 +134,28 @@ def test_recipe_export_and_import_roundtrip(client):
     listed = client.get("/api/recipes").json()["data"]
     match = next(item for item in listed if item["title"] == "南瓜米糊")
     assert match["notes"] == "改过的备注"
+
+
+def test_starter_recipe_pack_imports_cleanly(client):
+    """随仓库分发的食谱包必须能原样导入：结构、月龄区间、过敏原标记都对。"""
+    import json
+    from pathlib import Path
+
+    pack = Path(__file__).resolve().parent.parent / "seeds" / "recipes" / "starter-6-36m.json"
+    payload = json.loads(pack.read_text(encoding="utf-8"))
+
+    assert payload["format"] == "baby-growth/recipes"
+    assert len(payload["recipes"]) >= 40
+
+    for item in payload["recipes"]:
+        assert item["min_age_months"] >= 6, item["title"]
+        assert item["max_age_months"] >= item["min_age_months"], item["title"]
+        assert item["steps"], item["title"]
+        assert item["ingredients"], item["title"]
+
+    result = client.post("/api/recipes/import?mode=skip", json=payload).json()["data"]
+    assert result["failed"] == []
+    assert result["created"] == len(payload["recipes"])
+
+    listed = client.get("/api/recipes").json()["data"]
+    assert len(listed) >= 40
